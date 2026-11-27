@@ -86,6 +86,7 @@ import {
   MessageSquareText,
   FileCheck,
   Cpu,
+  Factory,
 } from "lucide-react";
 
 const normalizeNavAppId = (id) =>
@@ -1821,6 +1822,11 @@ const DatabaseSidebar = () => {
     OUTOFSTOCKREPORT: "/reports/purchase-requirement",
     PURCHASEREQUIREMENTREPORT: "/reports/purchase-requirement",
     WORKFORCEREPORT: "/reports/workforce",
+    PRODUCTIONAVAILREPORT: "/reports/production-availability",
+    PRODUCTIONDASHBOARD: "/production/dashboard",
+    PRODUCTIONLINES: "/production/lines",
+    MACHAVAIL: "/production/machine-availability",
+    PRODUCTIONDATA: "/production/data-entry",
     ADMINSETTINGS: "/admin-settings-view", // Unique route for admin settings  //done
     MASTERDATA: "/master-data/vendors",  //done
     ORGANIZATIONS: "/master-data/organizations",  //done
@@ -2014,6 +2020,11 @@ const DatabaseSidebar = () => {
       OUTOFSTOCKREPORT: Package,
       PURCHASEREQUIREMENTREPORT: Package,
       WORKFORCEREPORT: Users,
+      PRODUCTIONAVAILREPORT: BarChart3,
+      PRODUCTIONDASHBOARD: Activity,
+      PRODUCTIONLINES: Factory,
+      MACHAVAIL: Clock,
+      PRODUCTIONDATA: ClipboardList,
       ADMINSETTINGS: Settings,
       MASTERDATA: Database,
       ORGANIZATIONS: Building,

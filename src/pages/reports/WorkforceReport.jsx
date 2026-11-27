@@ -308,7 +308,8 @@ export default function WorkforceReport() {
               type="button"
               disabled={loading || (period === 'specific' && (!dateFrom || !dateTo))}
               onClick={load}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              data-testid="report-apply-filters"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-[#0E2F4B] text-white hover:bg-[#143d65] disabled:opacity-50"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
               Apply

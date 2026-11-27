@@ -209,32 +209,32 @@ const MaintenanceApprovalDetail = () => {
   }, [approvalDetails]);
 
   useEffect(() => {
-    const loadUserRoleIds = async () => {
-      const ids = new Set();
-      (user?.roles || []).forEach((role) => {
-        if (role?.job_role_id) ids.add(role.job_role_id);
-      });
-      if (user?.job_role_id) ids.add(user.job_role_id);
+    const ids = new Set();
+    (user?.roles || []).forEach((role) => {
+      if (role?.job_role_id) ids.add(role.job_role_id);
+    });
+    if (user?.job_role_id) ids.add(user.job_role_id);
+    // Prefer roles already on the auth user — avoid a blocking roles round-trip on open
+    setUserRoleIds([...ids]);
 
-      if (user?.user_id) {
-        try {
-          const res = await API.get(`/employees/users/${user.user_id}/roles`);
-          (res.data?.data || []).forEach((role) => {
-            if (role?.job_role_id) ids.add(role.job_role_id);
-          });
-        } catch (err) {
-          console.warn("Could not refresh user roles for maintenance approval:", err);
-        }
+    if (!user?.user_id || ids.size > 0) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await API.get(`/employees/users/${user.user_id}/roles`);
+        if (cancelled) return;
+        (res.data?.data || []).forEach((role) => {
+          if (role?.job_role_id) ids.add(role.job_role_id);
+        });
+        setUserRoleIds([...ids]);
+      } catch (err) {
+        console.warn("Could not refresh user roles for maintenance approval:", err);
       }
-
-      setUserRoleIds([...ids]);
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    if (user) {
-      loadUserRoleIds();
-    } else {
-      setUserRoleIds([]);
-    }
   }, [user]);
 
   useEffect(() => {
@@ -309,9 +309,11 @@ const MaintenanceApprovalDetail = () => {
       setLoadingApprovalDetails(true);
       try {
         
-        // Add cache-busting timestamp to prevent stale data
-        const timestamp = Date.now();
-        const response = await API.get(`/approval-detail/workflow/${id}?t=${timestamp}`);
+        // Cache-bust only on explicit refresh; avoid extra load on every open
+        const url = forceRefresh
+          ? `/approval-detail/workflow/${id}?t=${Date.now()}`
+          : `/approval-detail/workflow/${id}`;
+        const response = await API.get(url, { timeout: 45000 });
         
         
         if (response.data.success) {
@@ -641,40 +643,34 @@ const MaintenanceApprovalDetail = () => {
     }
   };
 
-  // Fetch asset details when approval details are loaded
+  // Asset details only when Asset tab is opened
   useEffect(() => {
-    const fetchAssetDetails = async () => {
-      if (!approvalDetails?.assetId) {
-        console.log("No asset ID available to fetch asset details");
-        return;
-      }
-      
+    if (activeTab !== 'asset' || !approvalDetails?.assetId || assetDetails) return;
+
+    let cancelled = false;
+    (async () => {
       setLoadingAssetDetails(true);
       try {
-        console.log("Fetching asset details for asset ID:", approvalDetails.assetId);
-        // Pass context parameter so logs go to MAINTENANCEAPPROVAL CSV
         const response = await API.get(`/assets/${approvalDetails.assetId}`, {
           params: { context }
         });
-        console.log("Asset details API response:", response.data);
-        
-        if (response.data) {
-          setAssetDetails(response.data);
-        } else {
-          console.error("Failed to fetch asset details");
-        }
+        if (!cancelled && response.data) setAssetDetails(response.data);
       } catch (error) {
         console.error("Error fetching asset details:", error);
       } finally {
-        setLoadingAssetDetails(false);
+        if (!cancelled) setLoadingAssetDetails(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [activeTab, approvalDetails?.assetId, assetDetails, context]);
 
-    fetchAssetDetails();
-  }, [approvalDetails?.assetId]);
-
-  // Fetch technicians or assigned technician when approvalDetails is loaded
+  // Technicians only when Technician tab is opened
   useEffect(() => {
+    if (activeTab !== 'technician' || !approvalDetails) return;
+    if (!isInhouseMaintenance(approvalDetails)) return;
+
     const fetchAssignedTechnician = async (empIntId) => {
       if (!empIntId) return;
       setLoadingAssignedTechnician(true);
@@ -714,20 +710,13 @@ const MaintenanceApprovalDetail = () => {
       }
     };
 
-    if (!approvalDetails) return;
-    const isInhouse = isInhouseMaintenance(approvalDetails);
-    
-    if (isInhouse) {
-      // Fetch assigned technician from header if present
-      if (approvalDetails?.header_emp_int_id) {
-        fetchAssignedTechnician(approvalDetails.header_emp_int_id);
-      }
-      // Also fetch certified technicians for asset type to allow selection
-      if (approvalDetails?.assetTypeId) {
-        fetchCertifiedTechnicians(approvalDetails.assetTypeId);
-      }
+    if (approvalDetails?.header_emp_int_id && !assignedTechnician) {
+      fetchAssignedTechnician(approvalDetails.header_emp_int_id);
     }
-  }, [approvalDetails]);
+    if (approvalDetails?.assetTypeId && technicians.length === 0) {
+      fetchCertifiedTechnicians(approvalDetails.assetTypeId);
+    }
+  }, [activeTab, approvalDetails, assignedTechnician, technicians.length]);
 
   // Save technician change to workflow header
   const saveTechnicianChange = async (newTechnicianId) => {
@@ -755,89 +744,89 @@ const MaintenanceApprovalDetail = () => {
     }
   };
 
-  // Fetch workflow history when approval details are loaded
+  // History only when History tab is opened
   useEffect(() => {
-    const fetchWorkflowHistory = async () => {
-      if (!approvalDetails?.wfamshId) {
-        console.log("No wfamsh_id available to fetch workflow history");
-        return;
-      }
-      
+    if (activeTab !== 'history' || !approvalDetails?.wfamshId || workflowHistory.length > 0) return;
+
+    let cancelled = false;
+    (async () => {
       setLoadingHistory(true);
       try {
-        console.log("Fetching workflow history for wfamsh_id:", approvalDetails.wfamshId);
         const response = await API.get(`/approval-detail/workflow-history/${approvalDetails.wfamshId}`);
-        console.log("Workflow history API response:", response.data);
-        
-        if (response.data.success) {
+        if (!cancelled && response.data.success) {
           setWorkflowHistory(response.data.data);
-        } else {
-          console.error("Failed to fetch workflow history:", response.data.message);
         }
       } catch (error) {
         console.error("Error fetching workflow history:", error);
       } finally {
-        setLoadingHistory(false);
+        if (!cancelled) setLoadingHistory(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [activeTab, approvalDetails?.wfamshId, workflowHistory.length]);
 
-    fetchWorkflowHistory();
-  }, [approvalDetails?.wfamshId]);
-
-  // Fetch active vendors for the service-vendor dropdown
+  // Vendors only when Vendor tab is opened (heavy list — do not load on first paint)
   useEffect(() => {
-    const fetchActiveServiceVendors = async () => {
+    if (activeTab !== 'vendor' || activeVendors.length > 0) return;
+
+    let cancelled = false;
+    (async () => {
       try {
         const response = await API.get('/get-vendors');
-        if (response.data && Array.isArray(response.data)) {
-          const currentVendorId =
-            selectedVendorId ||
-            approvalDetails?.vendorId ||
-            approvalDetails?.vendorDetails?.vendor_id ||
-            null;
+        if (cancelled || !response.data || !Array.isArray(response.data)) return;
 
-          // Maintenance approval needs active vendors even when service_supply was never flagged
-          const activeServiceVendors = response.data
-            .filter((vendor) => {
-              const isActive =
-                vendor.int_status === 1 ||
-                vendor.int_status === '1' ||
-                vendor.int_status === true;
-              return isActive;
-            })
-            .map((vendor) => ({
-              value: vendor.vendor_id,
-              label:
-                vendor.vendor_name ||
-                vendor.company_name ||
-                `Vendor ${vendor.vendor_id}`,
-            }));
+        const activeServiceVendors = response.data
+          .filter((vendor) => {
+            const isActive =
+              vendor.int_status === 1 ||
+              vendor.int_status === '1' ||
+              vendor.int_status === true;
+            return isActive;
+          })
+          .map((vendor) => ({
+            value: vendor.vendor_id,
+            label:
+              vendor.vendor_name ||
+              vendor.company_name ||
+              `Vendor ${vendor.vendor_id}`,
+          }));
 
-          // Ensure the workflow's current vendor appears even if missing from the list API
-          if (
-            currentVendorId &&
-            !activeServiceVendors.some((v) => v.value === currentVendorId)
-          ) {
-            const details =
-              displayedVendorDetails || approvalDetails?.vendorDetails || {};
-            activeServiceVendors.unshift({
-              value: currentVendorId,
-              label:
-                details.vendor_name ||
-                details.company_name ||
-                `Vendor ${currentVendorId}`,
-            });
-          }
-
-          setActiveVendors(activeServiceVendors);
-        }
+        setActiveVendors(activeServiceVendors);
       } catch (error) {
         console.error("Error fetching active service vendors:", error);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [activeTab, activeVendors.length]);
 
-    fetchActiveServiceVendors();
-  }, [selectedVendorId, approvalDetails, displayedVendorDetails]);
+  // Keep the workflow's current vendor in the dropdown without refetching the full list
+  useEffect(() => {
+    const currentVendorId =
+      selectedVendorId ||
+      approvalDetails?.vendorId ||
+      approvalDetails?.vendorDetails?.vendor_id ||
+      null;
+    if (!currentVendorId) return;
+
+    setActiveVendors((prev) => {
+      if (prev.some((v) => v.value === currentVendorId)) return prev;
+      const details = displayedVendorDetails || approvalDetails?.vendorDetails || {};
+      return [
+        {
+          value: currentVendorId,
+          label:
+            details.vendor_name ||
+            details.company_name ||
+            `Vendor ${currentVendorId}`,
+        },
+        ...prev,
+      ];
+    });
+  }, [selectedVendorId, approvalDetails?.vendorId, displayedVendorDetails]);
 
   // Save vendor change independently
   const saveVendorChange = async (newVendorId) => {

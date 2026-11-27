@@ -225,9 +225,9 @@ export async function loadReportData({
 
   const apply = (result) => {
     const { rows, dropdownRows } = normalizeFetcherResult(result);
-    setAllRows(rows);
+    setAllRows?.(rows);
     if (isBaseReportQuery(quick, advancedFetchKey, report)) {
-      setAllAvailableAssets(dropdownRows);
+      setAllAvailableAssets?.(dropdownRows);
     }
     onRowsLoaded?.(rows);
   };
@@ -235,8 +235,8 @@ export async function loadReportData({
   const cached = peekReportData(reportId, apiFilters);
   if (cached) {
     apply(cached);
-    setLoading(false);
-    setError(null);
+    setLoading?.(false);
+    setError?.(null);
     fetchReportDataCached(reportId, apiFilters, fetcher, {
       revalidate: true,
       onFresh: apply,

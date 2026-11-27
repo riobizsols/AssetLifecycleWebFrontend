@@ -1163,27 +1163,32 @@ export default function ReportLayout({
                    ))}
                  </div>
                </div>
-               {/* Actions */}
-               <div className="mt-4 flex items-center justify-end gap-2">
+               {/* Actions — Clear / Preview / Apply (after filters) / Generate */}
+               <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
                  {hasFilters && (
-                   <button onClick={clearAll} className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm hover:bg-gray-50">
+                   <button type="button" onClick={clearAll} className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm hover:bg-gray-50">
                      {t('reports.clear')}
                    </button>
                  )}
-                 <button
-                   type="button"
-                   onClick={handleApplyFilters}
-                   disabled={loading}
-                   className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                 >
-                   {t('reports.apply')}
-                 </button>
                  <button 
+                   type="button"
                    onClick={onPreviewReport || handlePreviewReport}
                    disabled={loading}
                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                  >
                    {t('reports.preview')}
+                 </button>
+                 <button
+                   type="button"
+                   onClick={handleApplyFilters}
+                   disabled={loading}
+                   className="px-4 py-2 rounded-xl bg-[#0E2F4B] text-white text-sm font-semibold hover:bg-[#143d65] disabled:opacity-50 disabled:cursor-not-allowed"
+                   data-testid="report-apply-filters"
+                 >
+                   {(() => {
+                     const label = t('reports.apply');
+                     return !label || label === 'reports.apply' ? 'Apply' : label;
+                   })()}
                  </button>
                 
                 {/* Generate Report Button - Hidden if hideGenerateReport prop is true */}
@@ -1212,6 +1217,7 @@ export default function ReportLayout({
                   />
                 ) : (
                   <button 
+                    type="button"
                     onClick={() => handleGenerateReport('pdf')}
                     disabled={isGeneratingReport || loading}
                     className="px-3 py-2 rounded-xl bg-[#143d65] text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#1e5a8a]"

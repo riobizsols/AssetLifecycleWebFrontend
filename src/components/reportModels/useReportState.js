@@ -695,8 +695,16 @@ export function useReportState(reportId, report) {
   // Fetch filtered data from API (cached; also seeds dropdown options on base query)
   // Uses applied* filters only — draft changes require Apply.
   useEffect(() => {
+    let cancelled = false;
     const quick = appliedQuick;
     const advanced = appliedAdvanced;
+    const setLoadingSafe = (v) => { if (!cancelled) setLoading(v); };
+    const setErrorSafe = (v) => { if (!cancelled) setError(v); };
+    const setAllRowsSafe = (v) => { if (!cancelled) setAllRows(v); };
+    const setAllAvailableAssetsSafe = (v) => { if (!cancelled) setAllAvailableAssets(v); };
+    const setForceUpdateSafe = (updater) => { if (!cancelled) setForceUpdate(updater); };
+    const setUpdatedReportSafe = (v) => { if (!cancelled) setUpdatedReport(v); };
+
     console.log('🔍 [useReportState] useEffect triggered for data fetching:', { reportId, quick, advanced });
     if (reportId === "asset-register") {
       const fetchAssetRegisterData = async () => {
@@ -727,10 +735,10 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: () => fakeRows(reportId, 12),
           onRowsLoaded: (assetData) => {
             if (assetData.length > 0) {
@@ -748,7 +756,7 @@ export function useReportState(reportId, report) {
                 }
               }
             }
-            setForceUpdate((prev) => prev + 1);
+            setForceUpdateSafe((prev) => prev + 1);
           },
           fetcher: async () => {
             const response = await assetRegisterService.getAssetRegister(requestFilters);
@@ -787,12 +795,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await assetLifecycleService.getAssetLifecycle(requestFilters);
             return response.data?.data || [];
@@ -862,12 +870,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await maintenanceHistoryService.getMaintenanceHistory(requestFilters);
             const maintenanceData = Array.isArray(response.data) ? response.data : (response.data?.data || []);
@@ -947,12 +955,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await breakdownHistoryService.getBreakdownHistory(requestFilters);
             const breakdownData = Array.isArray(response.data) ? response.data : (response.data?.data || []);
@@ -1026,12 +1034,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await reopenedBreakdownsService.getReopenedBreakdowns(apiFilters, { raw: true });
             const reopenedData = Array.isArray(response?.data)
@@ -1134,12 +1142,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await assetWorkflowHistoryService.getAssetWorkflowHistory(apiFilters);
             const workflowData = response.data || [];
@@ -1241,12 +1249,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await slaReportService.getSLAReport(requestFilters);
             const slaData = response.data?.data || [];
@@ -1287,12 +1295,12 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
-          onRowsLoaded: () => setForceUpdate((prev) => prev + 1),
+          onRowsLoaded: () => setForceUpdateSafe((prev) => prev + 1),
           fetcher: async () => {
             const response = await sparePartsReportService.getSparePartsReport(requestFilters);
             const rows = response.data?.data || [];
@@ -1338,13 +1346,13 @@ export function useReportState(reportId, report) {
           quick,
           advancedFetchKey,
           report,
-          setLoading,
-          setError,
-          setAllRows,
-          setAllAvailableAssets,
+          setLoading: setLoadingSafe,
+          setError: setErrorSafe,
+          setAllRows: setAllRowsSafe,
+          setAllAvailableAssets: setAllAvailableAssetsSafe,
           fallbackRows: [],
           onRowsLoaded: () => {
-            setForceUpdate((prev) => prev + 1);
+            setForceUpdateSafe((prev) => prev + 1);
           },
           fetcher: async () => {
             const data = await utilityService.getConsumptionReport({ dateOrder: "desc" });
@@ -1369,13 +1377,15 @@ export function useReportState(reportId, report) {
       // Asset Valuation uses its own service and doesn't need data fetching here
       // as it's handled by the AssetValuation component itself
       console.log('🔍 [useReportState] Asset valuation - data handled by component');
-      setAllRows([]);
-      setLoading(false);
+      setAllRowsSafe([]);
+      setLoadingSafe(false);
     } else {
       // Use fake data for other reports (not asset-lifecycle or asset-valuation)
       console.log('🔄 [useReportState] Using fake data for report:', reportId);
-      setAllRows(fakeRows(reportId, 12));
+      setAllRowsSafe(fakeRows(reportId, 12));
     }
+
+    return () => { cancelled = true; };
   }, [reportId, appliedQuick, advancedFetchKey, appliedAdvanced]);
 
 

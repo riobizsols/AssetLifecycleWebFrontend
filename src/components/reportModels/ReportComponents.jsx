@@ -600,18 +600,10 @@ export function SearchableSelect({ onChange, options, placeholder, value }) {
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
   
   const defaultPlaceholder = placeholder || t('reports.filterOptions.searchPlaceholder');
-
-  // Debug logging
-  console.log('🔍 [SearchableSelect] Options received:', options);
-  console.log('🔍 [SearchableSelect] Options type:', typeof options);
-  console.log('🔍 [SearchableSelect] Options length:', Array.isArray(options) ? options.length : 'not array');
-  if (Array.isArray(options) && options.length > 0) {
-    console.log('🔍 [SearchableSelect] First option:', options[0]);
-    console.log('🔍 [SearchableSelect] First option type:', typeof options[0]);
-  }
+  const safeOptions = Array.isArray(options) ? options : [];
 
   const filteredOptions = useMemo(() => {
-    return (Array.isArray(options) ? options : []).filter((opt) => {
+    return safeOptions.filter((opt) => {
       const searchText = searchTerm.toLowerCase();
       
       // Handle different option types safely
@@ -634,7 +626,7 @@ export function SearchableSelect({ onChange, options, placeholder, value }) {
       const optStr = String(opt || '');
       return optStr.toLowerCase().includes(searchText);
     });
-  }, [options, searchTerm]);
+  }, [safeOptions, searchTerm]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -646,6 +638,8 @@ export function SearchableSelect({ onChange, options, placeholder, value }) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => () => setIsOpen(false), []);
 
   // Calculate dropdown position when opening
   useEffect(() => {
@@ -696,7 +690,7 @@ export function SearchableSelect({ onChange, options, placeholder, value }) {
         <span className="truncate pr-2">
           {(() => {
             if (value) {
-              const option = options.find(opt => 
+              const option = safeOptions.find(opt => 
                 (typeof opt === 'object' && opt.value === value) || opt === value
               );
               return typeof option === 'object' && option.label ? option.label : String(value || '');

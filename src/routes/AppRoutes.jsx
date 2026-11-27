@@ -134,6 +134,11 @@ import UpcomingMaintenanceScheduleReport from "../pages/reports/UpcomingMaintena
 import OutOfStockReport from "../pages/reports/OutOfStockReport";
 import PurchaseRequirementReport from "../pages/reports/PurchaseRequirementReport";
 import WorkforceReport from "../pages/reports/WorkforceReport";
+import ProductionAvailabilityReport from "../pages/reports/ProductionAvailabilityReport";
+import ProductionDashboard from "../pages/production/ProductionDashboard";
+import ProductionLines from "../pages/production/ProductionLines";
+import MachineAvailability from "../pages/production/MachineAvailability";
+import ProductionDataEntry from "../pages/production/ProductionDataEntry";
 import AdminSettingsRedirect from "./AdminSettingsRedirect";
 import AdminSettingsLayout from "../layouts/AdminSettingsLayout";
 import ColumnAccessConfig from "../pages/adminSettings/ColumnAccessConfig";
@@ -159,7 +164,9 @@ import NotAuthorized from "../pages/NotAuthorized";
 
 export default function AppRoutes() {
   return (
-    <BrowserRouter>
+    // Disable startTransition on navigations so the visible screen tracks the URL
+    // immediately (report mounts are heavy; deferred commits looked like "URL changed, UI stuck").
+    <BrowserRouter unstable_useTransitions={false}>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
@@ -780,6 +787,58 @@ export default function AppRoutes() {
             <ProtectedRoute requiredAppId="WORKFORCEREPORT">
               <MainLayout>
                 <WorkforceReport />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/production-availability"
+          element={
+            <ProtectedRoute requiredAppId="PRODUCTIONAVAILREPORT">
+              <MainLayout>
+                <ProductionAvailabilityReport />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/production/dashboard"
+          element={
+            <ProtectedRoute requiredAppId="PRODUCTIONDASHBOARD">
+              <MainLayout>
+                <ProductionDashboard />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/production/lines"
+          element={
+            <ProtectedRoute requiredAppId="PRODUCTIONLINES">
+              <MainLayout>
+                <ProductionLines />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/production/machine-availability"
+          element={
+            <ProtectedRoute requiredAppId="MACHAVAIL">
+              <MainLayout>
+                <MachineAvailability />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/production/data-entry"
+          element={
+            <ProtectedRoute requiredAppId="PRODUCTIONDATA">
+              <MainLayout>
+                <ProductionDataEntry />
               </MainLayout>
             </ProtectedRoute>
           }

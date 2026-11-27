@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Download, Eye, FileText, Loader2 } from 'lucide-react';
+import { Download, FileText, Loader2 } from 'lucide-react';
 import { DropdownMultiSelect } from '../../components/reportModels/ReportComponents';
 import {
   applyAdvancedFilters,
@@ -242,7 +242,7 @@ export default function MaintenanceStatusReport() {
               <ReportPreviewButton
                 onClick={() => {
                   if (!report) {
-                    toast.error('View the report first');
+                    toast.error('Apply filters first');
                     return;
                   }
                   setActiveTab('maintenance');
@@ -254,18 +254,11 @@ export default function MaintenanceStatusReport() {
                 type="button"
                 disabled={!canView || loadingView}
                 onClick={handleView}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                data-testid="report-apply-filters"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#0E2F4B] text-white hover:bg-[#143d65] disabled:opacity-50"
               >
+                {loadingView ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 Apply
-              </button>
-              <button
-                type="button"
-                disabled={!canView || loadingView}
-                onClick={handleView}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-[#143d65] text-white hover:bg-[#0f2f4e] disabled:opacity-50"
-              >
-                {loadingView ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
-                View report
               </button>
             </div>
 

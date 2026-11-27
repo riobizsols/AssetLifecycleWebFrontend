@@ -1,8 +1,17 @@
 // src/layouts/MainLayout.jsx
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import DatabaseSidebar from "../components/DatabaseSidebar";
 import Header from "./Header";
 
 export default function MainLayout({ children }) {
+  const { pathname } = useLocation();
+
+  // Clear leftover modal scroll locks when switching screens
+  useEffect(() => {
+    document.body.style.overflow = "";
+  }, [pathname]);
+
   return (
     <div className="flex h-screen overflow-hidden">
       <DatabaseSidebar />
@@ -10,7 +19,10 @@ export default function MainLayout({ children }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <Header />
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-gray-200 p-2 sm:p-4 lg:p-6">
-          {children}
+          {/* Remount page content on path change so heavy report screens never keep a stale tree */}
+          <div key={pathname} className="min-h-0 min-w-0">
+            {children}
+          </div>
         </main>
       </div>
     </div>

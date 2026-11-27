@@ -230,7 +230,7 @@ export const LAYOUT_FILTERS = {
 export const EXTRAS_FILTERS = {
   AUDITREPORT: {
     labels: ['Audit type', 'Period', 'Asset type'],
-    apply: 'View report',
+    apply: 'Apply',
     advanced: true,
   },
   CONSOLIDATEDASSETREPORT: {
@@ -245,11 +245,12 @@ export const EXTRAS_FILTERS = {
   },
   WORKFORCEREPORT: {
     labels: ['Period'],
+    apply: 'Apply',
     advanced: true,
   },
   MAINTENANCESTATUSREPORT: {
     labels: ['Period', 'Asset types'],
-    apply: 'View',
+    apply: 'Apply',
   },
   PURCHASEREQUIREMENTREPORT: {
     labels: ['Branch', 'Category / part'],
@@ -265,10 +266,12 @@ export const EXTRAS_FILTERS = {
   SPAREPARTMGMT: {
     labels: ['Report type', 'FSN class'],
     nativeSelects: ['Report type'],
+    apply: 'Apply',
     advanced: true,
   },
   CONSUMABLESREPORT: {
     labels: [],
+    apply: 'Apply',
     advanced: true,
   },
 };

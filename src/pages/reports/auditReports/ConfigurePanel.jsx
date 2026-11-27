@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Loader2, Link2 } from 'lucide-react';
+import { Loader2, Link2 } from 'lucide-react';
 import { DropdownMultiSelect } from '../../../components/reportModels/ReportComponents';
 import {
   ReportAdvancedFilters,
@@ -61,22 +61,11 @@ export default function ConfigurePanel({
             type="button"
             disabled={!canView || loadingView}
             onClick={onView}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+            data-testid="report-apply-filters"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E2F4B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#143d65] disabled:opacity-50"
           >
+            {loadingView ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Apply
-          </button>
-          <button
-            type="button"
-            disabled={!canView || loadingView}
-            onClick={onView}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E2F4B] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#143d65] disabled:opacity-50"
-          >
-            {loadingView ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-            View report
           </button>
         </div>
       </div>
