@@ -51,14 +51,14 @@ function KpiCard({ icon: Icon, label, value, suffix = '', tone = 'slate' }) {
     rose: 'bg-rose-50 text-rose-700',
   };
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3">
-        <div className={`rounded-xl p-2.5 ${tones[tone] || tones.slate}`}>
+        <div className={`shrink-0 rounded-xl p-2.5 ${tones[tone] || tones.slate}`}>
           <Icon className="h-5 w-5" />
         </div>
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="mt-0.5 truncate text-2xl font-semibold tabular-nums text-slate-900">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="mt-0.5 text-2xl font-semibold tabular-nums leading-tight text-slate-900">
             {value == null || value === '' ? '—' : `${value}${suffix}`}
           </p>
         </div>
@@ -181,13 +181,19 @@ function pctTone(n, good = 95, mid = 80) {
   return 'bg-slate-100 text-slate-700';
 }
 
+function todayISO() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export default function ProductionDashboard() {
   const [data, setData] = useState(null);
   const [lines, setLines] = useState([]);
   const [shifts, setShifts] = useState([]);
   const [lineId, setLineId] = useState('');
   const [shiftId, setShiftId] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayISO());
   const [loading, setLoading] = useState(true);
 
   const loadMeta = useCallback(async () => {
@@ -310,8 +316,8 @@ export default function ProductionDashboard() {
           </div>
         ) : (
           <>
-            {/* KPI strip */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            {/* KPI strip — wrap instead of forcing 7 cramped columns (was overflowing/overlapping) */}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
               <KpiCard icon={Factory} label="Production Lines" value={summary.production_lines} tone="navy" />
               <KpiCard icon={Cog} label="Total Machines" value={summary.total_machines} tone="slate" />
               <KpiCard icon={Radio} label="Monitored Tags" value={summary.monitored_tags} tone="sky" />
