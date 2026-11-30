@@ -106,14 +106,16 @@ function MachineCard({ m }) {
       </div>
       <div className="mt-3 grid grid-cols-4 gap-1.5">
         {[
-          { k: 'OEE', v: m.oee },
+          { k: 'OEE', v: m.has_production_data === false ? null : m.oee },
           { k: 'A', v: m.availability },
-          { k: 'P', v: m.performance },
-          { k: 'Q', v: m.quality },
+          { k: 'P', v: m.has_production_data === false ? null : m.performance },
+          { k: 'Q', v: m.has_production_data === false ? null : m.quality },
         ].map((x) => (
           <div key={x.k} className="rounded-lg bg-white/80 px-1.5 py-1 text-center ring-1 ring-slate-100">
             <div className="text-[9px] font-semibold uppercase text-slate-400">{x.k}</div>
-            <div className="text-xs font-bold tabular-nums text-slate-800">{x.v ?? 0}%</div>
+            <div className="text-xs font-bold tabular-nums text-slate-800">
+              {x.v == null || x.v === '' ? '—' : `${x.v}%`}
+            </div>
           </div>
         ))}
       </div>
