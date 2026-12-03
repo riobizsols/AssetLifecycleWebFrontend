@@ -11,11 +11,13 @@ import { ASSET_TYPES_APP_ID } from "../constants/assetTypesAuditEvents";
 import { useLanguage } from "../contexts/LanguageContext";
 import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
 import { X } from "lucide-react";
+import { isRealEstateOrg007Ui } from "../utils/tenantOrgFlags";
 
 const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }) => {
   const navigate = useNavigate();
   const [assetType, setAssetType] = useState("");
   const [assignmentType, setAssignmentType] = useState("user");
+  const hideOrg007AssetTypeExtras = isRealEstateOrg007Ui();
 
   // Initialize audit logging
   const { recordActionByNameWithFetch } = useAuditLog(ASSET_TYPES_APP_ID);
@@ -782,6 +784,7 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
               <span>{t('assetTypes.groupRequired')}</span>
             </label>
 
+            {!hideOrg007AssetTypeExtras ? (
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
@@ -796,7 +799,9 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
               />
               <span>{t('assetTypes.requireMaintenance')}</span>
             </label>
+            ) : null}
 
+            {!hideOrg007AssetTypeExtras ? (
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
@@ -807,8 +812,9 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
               />
               <span>{t('assetTypes.requireInspection')}</span>
             </label>
+            ) : null}
 
-            {requireMaintenance && (
+            {!hideOrg007AssetTypeExtras && requireMaintenance ? (
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -819,7 +825,7 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
                 />
                 <span>{t('assetTypes.requireSpareParts')}</span>
               </label>
-            )}
+            ) : null}
           </div>
 
           {/* Document Management Section - Always Visible */}
@@ -1116,7 +1122,8 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
             </div>
           </div>
 
-          {/* Parent/Child Selection */}
+          {/* Parent/Child Selection — hidden for Real Estate ORG007 */}
+          {!hideOrg007AssetTypeExtras ? (
           <div className="mt-6">
             <div className="flex gap-6">
               <div className="max-w-xs">
@@ -1155,6 +1162,7 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
               )}
             </div>
           </div>
+          ) : null}
           </div>
 
           {/* Action Buttons */}

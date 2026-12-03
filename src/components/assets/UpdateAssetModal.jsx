@@ -16,6 +16,7 @@ import { useNavigation } from '../../hooks/useNavigation';
 import useColumnAccess from '../../hooks/useColumnAccess';
 import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
+import { isRealEstateOrg007Ui } from '../../utils/tenantOrgFlags';
 
 const parseAssetDocsList = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -43,7 +44,26 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
   const isWarrantyActionMode = isWarrantyExtendMode || isWarrantyVendorMode || isExpiryExtendMode;
   
   // Get column access for tblAssets
-  const { isVisible: isColumnVisible, isReadOnly: isColumnReadOnly, getAccessLevel: getColumnAccessLevel, loading: columnAccessLoading } = useColumnAccess('tblAssets');
+  const { isVisible: isColumnVisibleRaw, isReadOnly: isColumnReadOnly, getAccessLevel: getColumnAccessLevel, loading: columnAccessLoading } = useColumnAccess('tblAssets');
+  const hideOrg007Commercial = isRealEstateOrg007Ui();
+  const ORG007_HIDDEN_ASSET_COLS = new Set([
+    'purchased_cost',
+    'purchased_on',
+    'purchased_by',
+    'purchase_vendor_id',
+    'service_vendor_id',
+    'cost_center_code',
+    'insurance_policy_no',
+    'insurer',
+    'insured_value',
+    'insurance_start_date',
+    'insurance_end_date',
+    'comprehensive_insurance',
+  ]);
+  const isColumnVisible = (fieldName) => {
+    if (hideOrg007Commercial && ORG007_HIDDEN_ASSET_COLS.has(fieldName)) return false;
+    return isColumnVisibleRaw(fieldName);
+  };
   const isFieldAllowedInWarrantyMode = (fieldName) => {
     if (!isWarrantyActionMode) return true;
     if (isWarrantyExtendMode) return fieldName === 'warranty_period';

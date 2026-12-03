@@ -10,10 +10,12 @@ import useAuditLog from "../hooks/useAuditLog";
 import { ASSET_TYPES_APP_ID } from "../constants/assetTypesAuditEvents";
 import { useLanguage } from "../contexts/LanguageContext";
 import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
+import { isRealEstateOrg007Ui } from "../utils/tenantOrgFlags";
 
 const AddAssetType = () => {
   const navigate = useNavigate();
   const [assetType, setAssetType] = useState("");
+  const hideOrg007AssetTypeExtras = isRealEstateOrg007Ui();
 
   // Initialize audit logging
   const { recordActionByNameWithFetch } = useAuditLog(ASSET_TYPES_APP_ID);
@@ -237,13 +239,17 @@ const AddAssetType = () => {
         assignment_type: assignmentType,
         int_status: isActive ? 1 : 0,
         group_required: groupRequired,
-        inspection_required: requireInspection,
-        require_maintenance: requireMaintenance,
-        require_spare_parts: requireMaintenance ? requireSpareParts : false,
-        is_child: parentChild === "child",
-        parent_asset_type_id: parentChild === "child" ? selectedParentType : null,
+        inspection_required: hideOrg007AssetTypeExtras ? false : requireInspection,
+        require_maintenance: hideOrg007AssetTypeExtras ? false : requireMaintenance,
+        require_spare_parts: hideOrg007AssetTypeExtras
+          ? false
+          : (requireMaintenance ? requireSpareParts : false),
+        is_child: hideOrg007AssetTypeExtras ? false : parentChild === "child",
+        parent_asset_type_id: hideOrg007AssetTypeExtras
+          ? null
+          : (parentChild === "child" ? selectedParentType : null),
         maint_lead_type: maintenanceLeadType || null,
-        depreciation_type: depreciationType,
+        depreciation_type: hideOrg007AssetTypeExtras ? 'ND' : depreciationType,
         properties: selectedProperties
       };
 
@@ -358,7 +364,7 @@ const AddAssetType = () => {
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
         <div className="flex-1 overflow-y-auto p-6">
         {/* First Row: Asset Type, Assignment Type, Status, Depreciation Method */}
-        <div className="grid grid-cols-4 gap-6 mb-6">
+        <div className={`grid ${hideOrg007AssetTypeExtras ? 'grid-cols-3' : 'grid-cols-4'} gap-6 mb-6`}>
           {/* Asset Type Input */}
           <div>
             <label className="block text-sm font-medium mb-1">
@@ -422,7 +428,8 @@ const AddAssetType = () => {
             </div>
           </div>
 
-          {/* Depreciation Method Dropdown */}
+          {/* Depreciation Method Dropdown — hidden for Real Estate ORG007 */}
+          {!hideOrg007AssetTypeExtras ? (
           <div>
             <label className="block text-sm font-medium mb-1">{t('common.depreciationMethod')}</label>
             <select
@@ -436,6 +443,7 @@ const AddAssetType = () => {
               <option value="DD">{t('assetTypes.doubleDecline')}</option>
             </select>
           </div>
+          ) : null}
         </div>
 
         {/* Properties Selection - Enhanced UI */}
@@ -530,6 +538,7 @@ const AddAssetType = () => {
             <span>{t('assetTypes.groupRequired')}</span>
           </label>
 
+          {!hideOrg007AssetTypeExtras ? (
           <label className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -543,7 +552,9 @@ const AddAssetType = () => {
             />
             <span>{t('assetTypes.requireMaintenance')}</span>
           </label>
+          ) : null}
 
+          {!hideOrg007AssetTypeExtras ? (
           <label className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -553,8 +564,9 @@ const AddAssetType = () => {
             />
             <span>{t('assetTypes.requireInspection')}</span>
           </label>
+          ) : null}
 
-          {requireMaintenance && (
+          {!hideOrg007AssetTypeExtras && requireMaintenance ? (
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
@@ -564,9 +576,10 @@ const AddAssetType = () => {
               />
               <span>{t('assetTypes.requireSpareParts')}</span>
             </label>
-          )}
+          ) : null}
         </div>
-        {/* Parent/Child Selection */}
+        {/* Parent/Child Selection — hidden for Real Estate ORG007 */}
+        {!hideOrg007AssetTypeExtras ? (
         <div className="mt-6">
           <div className="flex gap-6">
             <div className="max-w-xs">
@@ -604,6 +617,7 @@ const AddAssetType = () => {
             )}
           </div>
         </div>
+        ) : null}
 
         </div>
         {/* Action Buttons */}

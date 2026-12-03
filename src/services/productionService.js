@@ -31,4 +31,7 @@ export const productionService = {
     const raw = res.data?.data ?? res.data?.assets ?? res.data;
     return Array.isArray(raw) ? raw : raw?.rows || [];
   }),
+
+  /** Assets assigned to at least one active production line only */
+  listLineMachines: () => API.get('/production/line-machines').then(data),
 };

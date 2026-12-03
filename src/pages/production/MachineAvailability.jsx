@@ -36,9 +36,13 @@ function formatDisplay(value) {
 
 function durationMinutes(start, end) {
   const a = new Date(start).getTime();
-  const b = new Date(end).getTime();
+  const b = end ? new Date(end).getTime() : Date.now();
   if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return 0;
   return Math.round((b - a) / 60000);
+}
+
+function isOpenBreak(row) {
+  return row && (row.break_end == null || row.break_end === '');
 }
 
 function formatDuration(mins) {
@@ -86,7 +90,7 @@ export default function MachineAvailability() {
       if (toDate) params.to = `${toDate} 23:59:59`;
       const [list, assetRows] = await Promise.all([
         productionService.listMachAvail(params),
-        productionService.listAssets().catch(() => []),
+        productionService.listLineMachines().catch(() => []),
       ]);
       setRows(Array.isArray(list) ? list : []);
       setAssets(Array.isArray(assetRows) ? assetRows : []);
@@ -541,18 +545,28 @@ export default function MachineAvailability() {
                           </div>
                         </td>
                         <td className="px-4 py-3 tabular-nums text-slate-700">{formatDisplay(row.break_start)}</td>
-                        <td className="px-4 py-3 tabular-nums text-slate-700">{formatDisplay(row.break_end)}</td>
+                        <td className="px-4 py-3 tabular-nums text-slate-700">
+                          {isOpenBreak(row) ? (
+                            <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800">
+                              Open
+                            </span>
+                          ) : (
+                            formatDisplay(row.break_end)
+                          )}
+                        </td>
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                              mins >= 60
+                              isOpenBreak(row)
                                 ? 'bg-rose-100 text-rose-800'
-                                : mins >= 30
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-100 text-slate-700'
+                                : mins >= 60
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : mins >= 30
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-slate-700'
                             }`}
                           >
-                            {formatDuration(mins)}
+                            {isOpenBreak(row) ? `${formatDuration(mins)}+` : formatDuration(mins)}
                           </span>
                         </td>
                         <td className="max-w-[200px] truncate px-4 py-3 text-slate-600">
