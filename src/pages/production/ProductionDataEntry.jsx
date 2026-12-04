@@ -100,7 +100,7 @@ export default function ProductionDataEntry() {
       if (shiftFilter) params.shift_id = shiftFilter;
       const [list, assetRows, shiftRows] = await Promise.all([
         productionService.listProductionData(params),
-        productionService.listAssets().catch(() => []),
+        productionService.listLineMachines().catch(() => []),
         productionService.listShifts().catch(() => []),
       ]);
       setRows(Array.isArray(list) ? list : []);

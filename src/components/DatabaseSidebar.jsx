@@ -52,6 +52,11 @@ import {
   sortInspectionNavOrder,
 } from "../utils/navigationDefaults";
 import {
+  isRealEstateOrg007Ui,
+  REAL_ESTATE_ORG007_HIDDEN_NAV_APP_IDS,
+} from "../utils/tenantOrgFlags";
+import { getActiveOrgId } from "../utils/acmContext";
+import {
   Menu,
   Edit,
   Shield,
@@ -655,6 +660,37 @@ function hideReopenedBreakdowns(items) {
   return stripReopened(items);
 }
 
+/** Real Estate ORG007 only: strip Utilities, Consumables, Asset Workflow History. */
+function hideRealEstateOrg007Nav(items) {
+  if (!items?.length || !isRealEstateOrg007Ui(getActiveOrgId())) return items;
+
+  const hidden = new Set(
+    REAL_ESTATE_ORG007_HIDDEN_NAV_APP_IDS.map((id) => normalizeNavAppId(id)),
+  );
+
+  const strip = (nodes) =>
+    (nodes || [])
+      .map((item) => {
+        if (isNavGroup(item)) {
+          const children = strip(item.children);
+          const label = String(item.label || item.text || item.name || "").toLowerCase();
+          // Drop empty Utilities / Consumables groups even if children were already empty
+          if (
+            (!children || children.length === 0) &&
+            (label.includes("utilit") || label.includes("consumable"))
+          ) {
+            return null;
+          }
+          return { ...item, children };
+        }
+        if (hidden.has(normalizeNavAppId(item.app_id))) return null;
+        return item;
+      })
+      .filter(Boolean);
+
+  return strip(items);
+}
+
 /** Move Spare Part consumption report from Spare Parts into the Reports menu group. */
 function moveSparePartConsumptionReportToReports(items) {
   if (!items?.length) return items;
@@ -1041,15 +1077,10 @@ function ensureMenuGroup(items, { defs, groupLabel, groupSeq, idPrefix }) {
     if (!missing.length) return items;
   }
 
-  const canInject =
-    hasAny ||
-    !!findNavGroupByLabel(items, "Master Data") ||
-    !!findNavGroupByLabel(items, "Admin Settings") ||
-    existingKeys.has("ASSETTYPES") ||
-    existingKeys.has("USERS") ||
-    existingKeys.has("AUDITLOGS");
-
-  if (!canInject) return items;
+  // Only regroup items that already exist in the role nav.
+  // Do NOT invent Utilities/Consumables just because Master Data / Admin Settings exist —
+  // that undoes intentional Job Role removals (e.g. Real Estate tenant).
+  if (!hasAny) return items;
 
   const accessLevel =
     group?.access_level ||
@@ -1259,6 +1290,7 @@ function finalizeSidebarNavigation(items) {
   tree = repairOrphanedNavGroups(tree);
   tree = flattenApprovalsGroup(tree);
   tree = hideReopenedBreakdowns(tree);
+  tree = hideRealEstateOrg007Nav(tree);
   tree = moveSparePartsMenusToGroup(tree);
   tree = moveSparePartConsumptionReportToReports(tree);
   tree = ensureSparePartManagementMenu(tree);
@@ -1273,6 +1305,8 @@ function finalizeSidebarNavigation(items) {
   tree = sortAdminSettingsNavOrder(tree);
   tree = sortInspectionNavOrder(tree);
   tree = hideSidebarNavItems(tree);
+  // Re-apply after ensure* so ORG007 never gets Utilities/Consumables re-injected
+  tree = hideRealEstateOrg007Nav(tree);
   tree = stripOrphanedTopLevelDuplicates(tree);
   tree = pruneEmptyGroups(tree);
   return dedupeTopLevelNavItems(sortSidebarNav(tree));
@@ -1779,7 +1813,7 @@ const DatabaseSidebar = () => {
     }
     const tree = finalizeSidebarNavigation(navigation);
     return isRealEstateOrg ? applyRealEstateSidebar(tree) : tree;
-  }, [navigation, isAdminSettingsMode, getAccessLevel, isRealEstateOrg]);
+  }, [navigation, isAdminSettingsMode, getAccessLevel, isRealEstateOrg, appliedOrgId]);
 
   const toggleDropdown = (id) => {
     setOpenDropdown((current) => (current === id ? null : id));

@@ -26,6 +26,7 @@ import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { useAcmContextStore } from '../../store/useAcmContextStore';
 import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
+import { isRealEstateOrg007Ui } from '../../utils/tenantOrgFlags';
 
 const isCoordinateInRange = (value, min, max) => {
   const text = String(value ?? '').trim();
@@ -106,6 +107,7 @@ const AddAssetForm = ({ userRole }) => {
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
   const hideCommercialSections = isRealEstateOrgId(user, token, appliedOrgId);
   const { t } = useLanguage();
+  const hideOrg007Commercial = isRealEstateOrg007Ui();
   const { 
     users, 
     vendors, 
@@ -1006,50 +1008,50 @@ const AddAssetForm = ({ userRole }) => {
       errors.serialNumber = true;
       hasErrors = true;
     }
-
     if (hideCommercialSections && !String(form.description || '').trim()) {
       errors.description = true;
       hasErrors = true;
     }
-    
-    if (!hideCommercialSections) {
-      if (!form.purchaseDate || form.purchaseDate.trim() === '') {
-        errors.purchaseDate = true;
-        hasErrors = true;
-      }
-      
-      if (!form.purchaseCost || form.purchaseCost.trim() === '') {
-        errors.purchaseCost = true;
-        hasErrors = true;
-      }
-      
-      if (!form.expiryDate || form.expiryDate.trim() === '') {
+
+    if (!hideOrg007Commercial && (!form.purchaseDate || form.purchaseDate.trim() === '')) {
+      errors.purchaseDate = true;
+      hasErrors = true;
+    }
+
+    if (!hideOrg007Commercial && (!form.purchaseCost || form.purchaseCost.trim() === '')) {
+      errors.purchaseCost = true;
+      hasErrors = true;
+    }
+
+    if (!hideOrg007Commercial && (!form.expiryDate || form.expiryDate.trim() === '')) {
+      errors.expiryDate = true;
+      hasErrors = true;
+    }
+
+    // Validate that expiry date and purchase date are not the same
+    if (!hideOrg007Commercial && form.expiryDate && form.purchaseDate && form.expiryDate === form.purchaseDate) {
+      errors.dateMismatch = true;
+      errors.expiryDate = true;
+      errors.purchaseDate = true;
+      hasErrors = true;
+    }
+
+    // Validate that expiry date is not before purchase date
+    if (!hideOrg007Commercial && form.expiryDate && form.purchaseDate && form.expiryDate !== form.purchaseDate) {
+      const expiryDateObj = new Date(form.expiryDate);
+      const purchaseDateObj = new Date(form.purchaseDate);
+      if (expiryDateObj < purchaseDateObj) {
+        errors.expiryDateBeforePurchase = true;
         errors.expiryDate = true;
         hasErrors = true;
       }
-      
-      // Validate that expiry date and purchase date are not the same
-      if (form.expiryDate && form.purchaseDate && form.expiryDate === form.purchaseDate) {
-        errors.dateMismatch = true;
-        errors.expiryDate = true;
-        errors.purchaseDate = true;
-        hasErrors = true;
-      }
-      
-      // Validate that expiry date is not before purchase date
-      if (form.expiryDate && form.purchaseDate && form.expiryDate !== form.purchaseDate) {
-        const expiryDateObj = new Date(form.expiryDate);
-        const purchaseDateObj = new Date(form.purchaseDate);
-        if (expiryDateObj < purchaseDateObj) {
-          errors.expiryDateBeforePurchase = true;
-          errors.expiryDate = true;
-          hasErrors = true;
-        }
-      }
-      
-      // Vendor validation:
-      // - Purchase vendor is mandatory (DB constraint: purchase_vendor_id NOT NULL)
-      // - Vendor-maintained asset type also requires service vendor
+    }
+
+    // Vendor validation:
+    // - Purchase vendor is mandatory (DB constraint: purchase_vendor_id NOT NULL)
+    // - Vendor-maintained asset type also requires service vendor
+    // Real Estate ORG007: commercial fields hidden — auto-filled below before API call.
+    if (!hideOrg007Commercial) {
       const isPurchaseVendorMissing = !form.purchaseSupply;
       const isServiceVendorMissingForVendorMaintained = isVendorMaintainedType && !form.serviceSupply;
       if (isPurchaseVendorMissing || isServiceVendorMissingForVendorMaintained) {
@@ -1061,7 +1063,7 @@ const AddAssetForm = ({ userRole }) => {
     // Parent asset validation for child asset types
     const selectedType = assetTypes.find(at => at.asset_type_id === form.assetType);
     const isChild = (selectedType?.is_child === true || selectedType?.is_child === 'true') && !!selectedType?.parent_asset_type_id;
-    if (isChild && (!form.parentAsset || form.parentAsset.trim() === '')) {
+    if (!hideOrg007Commercial && isChild && (!form.parentAsset || form.parentAsset.trim() === '')) {
       errors.parentAsset = true;
       hasErrors = true;
     }
@@ -1115,7 +1117,9 @@ const AddAssetForm = ({ userRole }) => {
         });
         return;
       }
-      if (!form.purchaseDate) {
+      const warrantyBaseDate = form.purchaseDate
+        || (hideOrg007Commercial ? new Date().toISOString().slice(0, 10) : '');
+      if (!warrantyBaseDate) {
         showBackendTextToast({
           toast,
           fallbackText: t('assets.warrantyNeedsPurchaseDate'),
@@ -1123,7 +1127,7 @@ const AddAssetForm = ({ userRole }) => {
         });
         return;
       }
-      warrantyPeriodDate = warrantyEndDate(form.purchaseDate, warrantyCount, form.warrantyUnit || 'months');
+      warrantyPeriodDate = warrantyEndDate(warrantyBaseDate, warrantyCount, form.warrantyUnit || 'months');
     }
 
     if (hideCommercialSections && String(form.landMeasurement || '').trim()) {
@@ -1166,38 +1170,44 @@ const AddAssetForm = ({ userRole }) => {
         serial_number: form.serialNumberMode === 'none' ? null : (form.serialNumber?.trim() || null),
         description: form.description?.trim() || null,
         branch_id: acmBranchId, // Active ACM branch (null = org-wide; backend resolves default)
-        purchase_vendor_id: form.purchaseSupply || null, // Use Purchase Vendor dropdown value
-        service_vendor_id: form.serviceSupply || null, // Set from Service Vendor dropdown
-        prod_serv_id: fetchedProdServId || null, // Use fetched prod_serv_id from brand/model selection
+        purchase_vendor_id: hideOrg007Commercial
+          ? (form.purchaseSupply || purchaseSupplyOptions.find((o) => o.value)?.value || null)
+          : (form.purchaseSupply || null), // Use Purchase Vendor dropdown value
+        service_vendor_id: hideOrg007Commercial ? null : (form.serviceSupply || null), // Set from Service Vendor dropdown
+        prod_serv_id: hideOrg007Commercial ? null : (fetchedProdServId || null), // Use fetched prod_serv_id from brand/model selection
         maintsch_id: null, // Always set to null
-        purchased_cost: hideCommercialSections ? (form.purchaseCost || null) : form.purchaseCost,
-        purchased_on: hideCommercialSections ? (form.purchaseDate || null) : form.purchaseDate,
-        purchased_by: form.purchaseBy || null,
+        purchased_cost: hideOrg007Commercial ? (form.purchaseCost || '0') : form.purchaseCost,
+        purchased_on: hideOrg007Commercial
+          ? (form.purchaseDate || new Date().toISOString().slice(0, 10))
+          : form.purchaseDate,
+        purchased_by: hideOrg007Commercial ? null : (form.purchaseBy || null),
         expiry_date: form.expiryDate || null,
         current_status: 'Active', // Default status
         warranty_period: warrantyPeriodDate,
-        parent_asset_id: form.parentAsset || null, // Add parentAsset field
+        parent_asset_id: hideOrg007Commercial ? null : (form.parentAsset || null), // Add parentAsset field
         org_id: acmOrgId, // Active ACM organization
         properties: form.properties || {},
         // Depreciation fields with user-entered values and calculated defaults
-        salvage_value: parseFloat(form.salvageValue) || 0, // User enters this
-        useful_life_years: parseInt(form.usefulLifeYears) || 5, // User enters this
+        salvage_value: hideOrg007Commercial ? 0 : (parseFloat(form.salvageValue) || 0), // User enters this
+        useful_life_years: hideOrg007Commercial ? 5 : (parseInt(form.usefulLifeYears) || 5), // User enters this
         // depreciation_rate: calculated automatically in backend using Straight Line formula
-        current_book_value: parseFloat(form.purchaseCost) || 0, // Same as purchase cost initially
+        current_book_value: hideOrg007Commercial ? 0 : (parseFloat(form.purchaseCost) || 0), // Same as purchase cost initially
         accumulated_depreciation: 0, // Default to 0
         last_depreciation_calc_date: null, // Default to null
-        depreciation_start_date: form.purchaseDate || (hideCommercialSections ? null : new Date()), // Automatically set to purchase date
+        depreciation_start_date: hideOrg007Commercial
+          ? (form.purchaseDate || new Date())
+          : (form.purchaseDate || new Date()), // Automatically set to purchase date
         // Additional fields (frontend only unless backend supports them)
-        cost_center: form.costCenter || null,
+        cost_center: hideOrg007Commercial ? null : (form.costCenter || null),
         location: form.location || null,
         land_measurement: hideCommercialSections ? (form.landMeasurement?.trim() || null) : null,
         land_measurement_unit: hideCommercialSections ? (form.landMeasurementUnit || 'sqft') : null,
-        insurance_policy_number: form.insurancePolicyNumber || null,
-        insurer: form.insurer || null,
-        insured_value: form.insuredValue ? parseFloat(form.insuredValue) : null,
-        insurance_start_date: form.insuranceStartDate || null,
-        insurance_end_date: form.insuranceEndDate || null,
-        comprehensive_insurance: form.comprehensiveInsurance || null
+        insurance_policy_number: hideOrg007Commercial ? null : (form.insurancePolicyNumber || null),
+        insurer: hideOrg007Commercial ? null : (form.insurer || null),
+        insured_value: hideOrg007Commercial ? null : (form.insuredValue ? parseFloat(form.insuredValue) : null),
+        insurance_start_date: hideOrg007Commercial ? null : (form.insuranceStartDate || null),
+        insurance_end_date: hideOrg007Commercial ? null : (form.insuranceEndDate || null),
+        comprehensive_insurance: hideOrg007Commercial ? null : (form.comprehensiveInsurance || null)
       };
 
       // Debug: Log depreciation values being sent
@@ -1605,8 +1615,8 @@ const AddAssetForm = ({ userRole }) => {
                 )}
               </div>
 
-              {/* Show message if asset type can have children */}
-              {form.assetType && (() => {
+              {/* Show message if asset type can have children — hidden for Real Estate ORG007 */}
+              {!hideOrg007Commercial && form.assetType && (() => {
                 const selectedType = assetTypes.find(at => at.asset_type_id === form.assetType);
                 const isChild = (selectedType?.is_child === true || selectedType?.is_child === 'true') && !!selectedType?.parent_asset_type_id;
                 return isChild;
@@ -1621,7 +1631,7 @@ const AddAssetForm = ({ userRole }) => {
               )}
 
               {/* Parent Asset Dropdown - Show only when child asset type is selected */}
-              {form.assetType && (() => {
+              {!hideOrg007Commercial && form.assetType && (() => {
                 const selectedType = assetTypes.find(at => at.asset_type_id === form.assetType);
                 const isChild = (selectedType?.is_child === true || selectedType?.is_child === 'true') && !!selectedType?.parent_asset_type_id;
                 console.log('🎭 UI Render - Asset Type:', form.assetType);
@@ -1821,7 +1831,6 @@ const AddAssetForm = ({ userRole }) => {
           )}
         </div>
         {hideCommercialSections && (
-          <>
           <div className="mb-6">
             <div className="text-lg font-semibold mb-2">Land Measurement</div>
             <div className="flex flex-wrap items-end gap-4">
@@ -1855,11 +1864,9 @@ const AddAssetForm = ({ userRole }) => {
               </p>
             )}
           </div>
-          </>
         )}
-        {!hideCommercialSections && (
-        <>
-        {/* Purchase Details Section */}
+        {/* Purchase Details Section — hidden for Real Estate ORG007 */}
+        {!hideOrg007Commercial ? (
         <div className="mb-6">
           <button type="button" onClick={() => toggleSection('purchase')} className="flex items-center gap-2 text-lg font-semibold mb-2 focus:outline-none">
             <span>{t('assets.purchaseDetails')}</span>
@@ -2015,8 +2022,10 @@ const AddAssetForm = ({ userRole }) => {
             </>
           )}
         </div>
+        ) : null}
 
-        {/* Vendor Details */}
+        {/* Vendor Details — hidden for Real Estate ORG007 */}
+        {!hideOrg007Commercial ? (
         <div className="mb-6">
           <button type="button" onClick={() => toggleSection('vendor')} className="flex items-center gap-2 text-lg font-semibold mb-2 focus:outline-none">
             <span>{t('assets.vendorDetails')}</span>
@@ -2273,8 +2282,10 @@ const AddAssetForm = ({ userRole }) => {
             </div>
           )}
         </div>
+        ) : null}
 
-        {/* Accounting Details Section */}
+        {/* Accounting Details Section — hidden for Real Estate ORG007 */}
+        {!hideOrg007Commercial ? (
         <div className="mb-6">
           <button type="button" onClick={() => toggleSection('accounting')} className="flex items-center gap-2 text-lg font-semibold mb-2 focus:outline-none">
             <span>{t('assets.accountingDetails')}</span>
@@ -2323,8 +2334,10 @@ const AddAssetForm = ({ userRole }) => {
             </div>
           )}
         </div>
+        ) : null}
 
-        {/* Insurance Details Section */}
+        {/* Insurance Details Section — hidden for Real Estate ORG007 */}
+        {!hideOrg007Commercial ? (
         <div className="mb-6">
           <button type="button" onClick={() => toggleSection('insurance')} className="flex items-center gap-2 text-lg font-semibold mb-2 focus:outline-none">
             <span>Insurance Details</span>
@@ -2363,8 +2376,7 @@ const AddAssetForm = ({ userRole }) => {
             </div>
           )}
         </div>
-        </>
-        )}
+        ) : null}
 
         {/* Asset Properties */}
         {form.assetType && (
