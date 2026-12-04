@@ -52,8 +52,32 @@ export const CONSOLIDATED_FIELD_ACCESSORS = {
   bookMin: (r) => r.book_value,
 };
 
+function formatLandSoldDate(value) {
+  if (!value) return '';
+  const raw = String(value).slice(0, 10);
+  const [year, month, day] = raw.split('-').map(Number);
+  if (!year || !month || !day) return String(value);
+  return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export const LAND_AVAILABILITY_COLUMNS = ['Land', 'Location', 'Availability'];
+
 export function getConsolidatedCellValue(row, column) {
   switch (column) {
+    case 'Land':
+      return row.land_name || row.description || row.asset_type || '—';
+    case 'Location':
+      return row.land_location || row.location || '—';
+    case 'Availability': {
+      const sold = String(row.availability || '').toLowerCase() === 'sold';
+      if (!sold) return 'Unsold';
+      const soldOn = formatLandSoldDate(row.sold_on);
+      return soldOn ? `Sold · ${soldOn}` : 'Sold';
+    }
     case 'Institution':
       return row.institution ?? '—';
     case 'Campus':

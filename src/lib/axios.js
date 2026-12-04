@@ -28,7 +28,8 @@ const normalizePath = (pathname) => {
 
 const isPublicAppPath = () => {
     if (typeof window === 'undefined') return false;
-    return AUTH_OPTIONAL_PATHS.has(normalizePath(window.location.pathname));
+    const path = normalizePath(window.location.pathname);
+    return AUTH_OPTIONAL_PATHS.has(path) || path.startsWith('/share/');
 };
 
 const shouldSkipAuthRedirect = (config) => {

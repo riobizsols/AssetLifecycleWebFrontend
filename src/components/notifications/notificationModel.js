@@ -13,6 +13,7 @@ export const STOCK_WORKFLOWS = ["STOCK_OUT_OF_STOCK", "STOCK_NEEDS_PURCHASE"];
 export const isSpareAlert = (alert) => SPARE_WORKFLOWS.includes(alert?.workflowType);
 export const isStockAlert = (alert) => STOCK_WORKFLOWS.includes(alert?.workflowType);
 export const isWarrantyAlert = (alert) => alert?.workflowType === "WARRANTY";
+export const isTaxAlert = (alert) => alert?.workflowType === "TAX";
 export const isAssetExpiryAlert = (alert) =>
   alert?.workflowType === "ASSETEXPIRY" || alert?.workflowType === "ASSET_EXPIRY";
 
@@ -24,7 +25,7 @@ export const isUnreadStatus = (status) => {
 /** Notification kinds backed by a notify table (support read / discard / snooze). */
 export const notifyKind = (alert) => {
   if (!alert?.notifyId) return null;
-  if (isWarrantyAlert(alert)) return "warranty";
+  if (isTaxAlert(alert) || isWarrantyAlert(alert)) return "warranty";
   if (isAssetExpiryAlert(alert)) return "expiry";
   if (isStockAlert(alert)) return "stock";
   return null;
@@ -41,12 +42,21 @@ export const TYPE_META = {
   vendorRenewal: { label: "Vendor Contract Renewal", badge: "bg-purple-50 text-purple-700 ring-purple-600/20", dot: "bg-purple-500" },
   subscriptionRenewal: { label: "Subscription Renewal", badge: "bg-orange-50 text-orange-700 ring-orange-600/20", dot: "bg-orange-500" },
   warranty: { label: "Warranty Expiry", badge: "bg-amber-50 text-amber-700 ring-amber-600/20", dot: "bg-amber-500" },
+  taxDue: { label: "Land Tax", badge: "bg-amber-50 text-amber-800 ring-amber-600/20", dot: "bg-amber-600" },
   assetExpiry: { label: "Asset Expiry", badge: "bg-rose-50 text-rose-700 ring-rose-600/20", dot: "bg-rose-500" },
   spareApproval: { label: "Spare Part Approval", badge: "bg-violet-50 text-violet-700 ring-violet-600/20", dot: "bg-violet-500" },
   spareIssued: { label: "Spare Part Requested", badge: "bg-emerald-50 text-emerald-700 ring-emerald-600/20", dot: "bg-emerald-500" },
   spareConfirmed: { label: "Spare Part Issued", badge: "bg-sky-50 text-sky-700 ring-sky-600/20", dot: "bg-sky-500" },
   stockAlert: { label: "Stock Alert", badge: "bg-rose-50 text-rose-700 ring-rose-600/20", dot: "bg-rose-500" },
   consumptionMiss: { label: "Consumption Miss", badge: "bg-orange-50 text-orange-700 ring-orange-600/20", dot: "bg-orange-500" },
+};
+
+export const LAND_TAX_CATEGORY = {
+  id: "landTax",
+  label: "Land Tax",
+  icon: DocumentTextIcon,
+  accent: "text-amber-600 bg-amber-50",
+  types: ["taxDue"],
 };
 
 export const CATEGORIES = [
@@ -60,7 +70,10 @@ export const CATEGORIES = [
 
 export const ALL_TYPES = CATEGORIES.flatMap((c) => c.types);
 
-export const categoryOfType = (type) => CATEGORIES.find((c) => c.types.includes(type)) || CATEGORIES[0];
+export const categoryOfType = (type) => {
+  if (type === "taxDue") return LAND_TAX_CATEGORY;
+  return CATEGORIES.find((c) => c.types.includes(type)) || CATEGORIES[0];
+};
 
 const isCbmNotification = (n) => {
   if (n?.isCbm || n?.source === "cbm") return true;
@@ -70,6 +83,7 @@ const isCbmNotification = (n) => {
 
 export const getNotificationType = (alert) => {
   if (alert.workflowType === "INSPECTION" || alert.alertType === "Inspection") return "inspection";
+  if (isTaxAlert(alert)) return "taxDue";
   if (isWarrantyAlert(alert)) return "warranty";
   if (isAssetExpiryAlert(alert)) return "assetExpiry";
   if (["SPARE_APPROVAL", "SPARE_REQUESTED"].includes(alert.workflowType)) return "spareApproval";
@@ -97,6 +111,7 @@ export const getPriority = (alert) => {
   if (isSpareAlert(alert) || isStockAlert(alert)) return "none";
   const days = alert.daysUntilCutoff;
   if (days === undefined || days === null || Number.isNaN(Number(days))) return "none";
+  if (isTaxAlert(alert) && Number(days) === 0 && !alert.isOverdue) return "urgent";
   if (Number(days) <= 0) return "overdue";
   if (Number(days) <= 2) return "urgent";
   return "upcoming";
@@ -104,6 +119,7 @@ export const getPriority = (alert) => {
 
 const workflowAlertType = (n, t) => {
   if (n.workflowType === "INSPECTION") return "Inspection";
+  if (n.workflowType === "TAX") return "Land Tax";
   if (n.workflowType === "WARRANTY") {
     return n.isOverdue || n.title === "Warranty Expired"
       ? t("allNotifications.alertTypeWarrantyExpired")
@@ -125,6 +141,7 @@ const workflowAlertText = (n, t) => {
     return t("allNotifications.groupNameWithAssets", { groupName: n.groupName, count: n.groupAssetCount });
   }
   if (n.workflowType === "INSPECTION") return t("allNotifications.assetTypeInspection", { assetType: n.assetTypeName });
+  if (n.workflowType === "TAX") return n.assetTypeName || n.assetId || "Land Tax";
   if (n.workflowType === "WARRANTY") return `${n.assetId} - ${n.title || t("allNotifications.alertTypeWarrantyExpiry")}`;
   if (isAssetExpiryAlert(n)) return `${n.assetId} - ${n.title || "Asset Expiry"}`;
   if (isSpareAlert(n)) return `${n.assetTypeName || "-"}`;

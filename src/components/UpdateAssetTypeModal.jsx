@@ -10,6 +10,9 @@ import useAuditLog from "../hooks/useAuditLog";
 import { ASSET_TYPES_APP_ID } from "../constants/assetTypesAuditEvents";
 import { useLanguage } from "../contexts/LanguageContext";
 import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
+import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import { X } from "lucide-react";
 
 const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }) => {
@@ -22,6 +25,10 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
   
   // Language context
   const { t } = useLanguage();
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const hideRealEstateAssetTypeFields = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   const [groupRequired, setGroupRequired] = useState(false);
   const [requireInspection, setRequireInspection] = useState(false);
   const [requireMaintenance, setRequireMaintenance] = useState(false);
@@ -769,6 +776,8 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
             </div>
           </div>
 
+          {!hideRealEstateAssetTypeFields && (
+          <>
           {/* Second Row: Checkboxes */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex items-center space-x-2">
@@ -1155,6 +1164,8 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
               )}
             </div>
           </div>
+          </>
+          )}
           </div>
 
           {/* Action Buttons */}

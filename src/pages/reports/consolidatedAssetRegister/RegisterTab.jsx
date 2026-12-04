@@ -44,6 +44,9 @@ export default function RegisterTab({
   onResetRegisterFilters,
   columns,
   setColumns,
+  hideFilters = false,
+  tableTitle = 'Asset register',
+  emptyMessage = 'No assets match the current filters',
 }) {
   const totalPages = register?.totalPages || 1;
   const total = register?.total || 0;
@@ -58,6 +61,7 @@ export default function RegisterTab({
 
   return (
     <div className="space-y-4">
+      {!hideFilters && (
       <div className="relative z-20 rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-end gap-3 rounded-xl bg-slate-50/80 px-4 py-3">
           <FilterField label="Asset type">
@@ -117,6 +121,7 @@ export default function RegisterTab({
           </div>
         </div>
       </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
         <span>
@@ -144,7 +149,7 @@ export default function RegisterTab({
 
       {setColumns ? (
         <ReportTableToolbar
-          title="Asset register"
+          title={tableTitle}
           columnsSlot={
             <ReportColumnControls
               allColumns={CONSOLIDATED_REGISTER_COLUMNS.all}
@@ -189,7 +194,7 @@ export default function RegisterTab({
                   colSpan={visibleColumns.length}
                   className="px-3 py-10 text-center text-slate-500"
                 >
-                  No assets match the current filters
+                  {emptyMessage}
                 </td>
               </tr>
             )}

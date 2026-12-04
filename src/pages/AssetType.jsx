@@ -16,6 +16,8 @@ import { useLanguage } from "../contexts/LanguageContext";
 import { useRevalidateOnFocus } from "../hooks/useRevalidateOnFocus";
 import { useAssetTypeStore } from "../store/useAssetTypeStore";
 import { useAcmContextStore } from "../store/useAcmContextStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
 import { applyListFilterChange } from "../utils/listFilterState";
 
@@ -25,6 +27,9 @@ const AssetType = () => {
   const listLoading = useAssetTypeStore((s) => s.listLoading);
   const fetchAssetTypesStore = useAssetTypeStore((s) => s.fetchAssetTypes);
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const isRealEstateOrg = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   const appliedBranchId = useAcmContextStore((s) => s.appliedBranchId);
   const appliedDeptId = useAcmContextStore((s) => s.appliedDeptId);
   const data = assetTypes;
@@ -72,7 +77,10 @@ const AssetType = () => {
     { label: t('assetTypes.changedOn'), name: "changed_on", visible: true },
     { label: t('common.organizationId'), name: "org_id", visible: false },
     { label: t('assetTypes.externalId'), name: "ext_id", visible: false }
-  ];
+  ].filter((col) => {
+    if (!isRealEstateOrg) return true;
+    return !["maintenance_schedule", "assignment_type", "inspection_required"].includes(col.name);
+  });
 
   const fetchAssetTypes = async ({ force = false } = {}) => {
     try {

@@ -24,7 +24,35 @@ import {
 import { invalidateCache } from '../../utils/apiCache';
 import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { useAcmContextStore } from '../../store/useAcmContextStore';
+import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
+
+const isCoordinateInRange = (value, min, max) => {
+  const text = String(value ?? '').trim();
+  if (!/^[+-]?\d+(\.\d+)?$/.test(text)) return false;
+  const number = Number(text);
+  return Number.isFinite(number) && number >= min && number <= max;
+};
+
+const isValidLatitude = (value) => isCoordinateInRange(value, -90, 90);
+const isValidLongitude = (value) => isCoordinateInRange(value, -180, 180);
+
+const CENT_TO_SQFT = 435.6;
+
+const parseLandMeasurement = (value) => {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+};
+
+const landMeasurementToSqft = (value, unit) => {
+  const amount = parseLandMeasurement(value);
+  if (amount == null) return null;
+  const sqft = unit === 'cent' ? amount * CENT_TO_SQFT : amount;
+  return Math.round(sqft * 100) / 100;
+};
 
 const initialForm = {
   assetType: '',
@@ -57,6 +85,10 @@ const initialForm = {
   insuranceStartDate: '',
   insuranceEndDate: '',
   comprehensiveInsurance: '',
+  latitude: '',
+  longitude: '',
+  landMeasurement: '',
+  landMeasurementUnit: 'sqft',
 };
 
 
@@ -70,6 +102,9 @@ const initialForm = {
 const AddAssetForm = ({ userRole }) => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const hideCommercialSections = isRealEstateOrgId(user, token, appliedOrgId);
   const { t } = useLanguage();
   const { 
     users, 
@@ -85,6 +120,7 @@ const AddAssetForm = ({ userRole }) => {
   const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('Configuration');
+  const [satelliteMap, setSatelliteMap] = useState(null);
   
   // Create status options with translations
   const statusOptions = [
@@ -754,6 +790,29 @@ const AddAssetForm = ({ userRole }) => {
     }]));
   };
 
+  const appendDocument = (attachment) => {
+    if (!attachment.type) {
+      toast.error('Select a document type before appending another file');
+      return;
+    }
+    const nextRow = {
+      id: generateUUID(),
+      type: attachment.type,
+      file: null,
+      docTypeName: '',
+      previewUrl: '',
+      dropdownOpen: false,
+      searchQuery: '',
+    };
+    setAttachments((prev) => {
+      const index = prev.findIndex((row) => row.id === attachment.id);
+      if (index < 0) return [...prev, nextRow];
+      const copy = [...prev];
+      copy.splice(index + 1, 0, nextRow);
+      return copy;
+    });
+  };
+
   const updateAttachment = (id, patch) => {
     setAttachments(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a));
   };
@@ -947,49 +1006,56 @@ const AddAssetForm = ({ userRole }) => {
       errors.serialNumber = true;
       hasErrors = true;
     }
-    
-    if (!form.purchaseDate || form.purchaseDate.trim() === '') {
-      errors.purchaseDate = true;
+
+    if (hideCommercialSections && !String(form.description || '').trim()) {
+      errors.description = true;
       hasErrors = true;
     }
     
-    if (!form.purchaseCost || form.purchaseCost.trim() === '') {
-      errors.purchaseCost = true;
-      hasErrors = true;
-    }
-    
-    if (!form.expiryDate || form.expiryDate.trim() === '') {
-      errors.expiryDate = true;
-      hasErrors = true;
-    }
-    
-    // Validate that expiry date and purchase date are not the same
-    if (form.expiryDate && form.purchaseDate && form.expiryDate === form.purchaseDate) {
-      errors.dateMismatch = true;
-      errors.expiryDate = true;
-      errors.purchaseDate = true;
-      hasErrors = true;
-    }
-    
-    // Validate that expiry date is not before purchase date
-    if (form.expiryDate && form.purchaseDate && form.expiryDate !== form.purchaseDate) {
-      const expiryDateObj = new Date(form.expiryDate);
-      const purchaseDateObj = new Date(form.purchaseDate);
-      if (expiryDateObj < purchaseDateObj) {
-        errors.expiryDateBeforePurchase = true;
+    if (!hideCommercialSections) {
+      if (!form.purchaseDate || form.purchaseDate.trim() === '') {
+        errors.purchaseDate = true;
+        hasErrors = true;
+      }
+      
+      if (!form.purchaseCost || form.purchaseCost.trim() === '') {
+        errors.purchaseCost = true;
+        hasErrors = true;
+      }
+      
+      if (!form.expiryDate || form.expiryDate.trim() === '') {
         errors.expiryDate = true;
         hasErrors = true;
       }
-    }
-    
-    // Vendor validation:
-    // - Purchase vendor is mandatory (DB constraint: purchase_vendor_id NOT NULL)
-    // - Vendor-maintained asset type also requires service vendor
-    const isPurchaseVendorMissing = !form.purchaseSupply;
-    const isServiceVendorMissingForVendorMaintained = isVendorMaintainedType && !form.serviceSupply;
-    if (isPurchaseVendorMissing || isServiceVendorMissingForVendorMaintained) {
-      errors.vendorRequired = true;
-      hasErrors = true;
+      
+      // Validate that expiry date and purchase date are not the same
+      if (form.expiryDate && form.purchaseDate && form.expiryDate === form.purchaseDate) {
+        errors.dateMismatch = true;
+        errors.expiryDate = true;
+        errors.purchaseDate = true;
+        hasErrors = true;
+      }
+      
+      // Validate that expiry date is not before purchase date
+      if (form.expiryDate && form.purchaseDate && form.expiryDate !== form.purchaseDate) {
+        const expiryDateObj = new Date(form.expiryDate);
+        const purchaseDateObj = new Date(form.purchaseDate);
+        if (expiryDateObj < purchaseDateObj) {
+          errors.expiryDateBeforePurchase = true;
+          errors.expiryDate = true;
+          hasErrors = true;
+        }
+      }
+      
+      // Vendor validation:
+      // - Purchase vendor is mandatory (DB constraint: purchase_vendor_id NOT NULL)
+      // - Vendor-maintained asset type also requires service vendor
+      const isPurchaseVendorMissing = !form.purchaseSupply;
+      const isServiceVendorMissingForVendorMaintained = isVendorMaintainedType && !form.serviceSupply;
+      if (isPurchaseVendorMissing || isServiceVendorMissingForVendorMaintained) {
+        errors.vendorRequired = true;
+        hasErrors = true;
+      }
     }
     
     // Parent asset validation for child asset types
@@ -1060,6 +1126,18 @@ const AddAssetForm = ({ userRole }) => {
       warrantyPeriodDate = warrantyEndDate(form.purchaseDate, warrantyCount, form.warrantyUnit || 'months');
     }
 
+    if (hideCommercialSections && String(form.landMeasurement || '').trim()) {
+      const storedSqft = landMeasurementToSqft(form.landMeasurement, form.landMeasurementUnit);
+      if (storedSqft == null) {
+        showBackendTextToast({
+          toast,
+          fallbackText: 'Enter a valid land measurement',
+          type: 'error',
+        });
+        return;
+      }
+    }
+
     if (isSubmitting) {
       console.log('⚠️ Already submitting, preventing duplicate request');
       return;
@@ -1092,8 +1170,8 @@ const AddAssetForm = ({ userRole }) => {
         service_vendor_id: form.serviceSupply || null, // Set from Service Vendor dropdown
         prod_serv_id: fetchedProdServId || null, // Use fetched prod_serv_id from brand/model selection
         maintsch_id: null, // Always set to null
-        purchased_cost: form.purchaseCost,
-        purchased_on: form.purchaseDate,
+        purchased_cost: hideCommercialSections ? (form.purchaseCost || null) : form.purchaseCost,
+        purchased_on: hideCommercialSections ? (form.purchaseDate || null) : form.purchaseDate,
         purchased_by: form.purchaseBy || null,
         expiry_date: form.expiryDate || null,
         current_status: 'Active', // Default status
@@ -1108,10 +1186,12 @@ const AddAssetForm = ({ userRole }) => {
         current_book_value: parseFloat(form.purchaseCost) || 0, // Same as purchase cost initially
         accumulated_depreciation: 0, // Default to 0
         last_depreciation_calc_date: null, // Default to null
-        depreciation_start_date: form.purchaseDate || new Date(), // Automatically set to purchase date
+        depreciation_start_date: form.purchaseDate || (hideCommercialSections ? null : new Date()), // Automatically set to purchase date
         // Additional fields (frontend only unless backend supports them)
         cost_center: form.costCenter || null,
         location: form.location || null,
+        land_measurement: hideCommercialSections ? (form.landMeasurement?.trim() || null) : null,
+        land_measurement_unit: hideCommercialSections ? (form.landMeasurementUnit || 'sqft') : null,
         insurance_policy_number: form.insurancePolicyNumber || null,
         insurer: form.insurer || null,
         insured_value: form.insuredValue ? parseFloat(form.insuredValue) : null,
@@ -1271,7 +1351,7 @@ const AddAssetForm = ({ userRole }) => {
       const hasPurchaseVendorSelection = Boolean(form.purchaseSupply);
       const looksLikeGenericInternalError = backendError.toLowerCase().includes('internal server error');
 
-      if (!hasPurchaseVendorSelection && looksLikeGenericInternalError) {
+      if (!hideCommercialSections && !hasPurchaseVendorSelection && looksLikeGenericInternalError) {
         setValidationErrors(prev => ({ ...prev, vendorRequired: true }));
         setCollapsedSections(prev => ({ ...prev, vendor: false }));
         showBackendTextToast({
@@ -1353,18 +1433,81 @@ const AddAssetForm = ({ userRole }) => {
       {/* Tabs */}
       <div className="px-8 pt-6">
         <div className="flex border-b border-gray-200 mb-6 gap-6">
-          {['Configuration', 'Attachments'].map((tab) => (
+          {(hideCommercialSections
+            ? ['Configuration', 'Attachments', 'Satellite Map Integration']
+            : ['Configuration', 'Attachments']
+          ).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 -mb-px font-semibold text-base border-b-2 ${activeTab === tab ? 'border-[#0E2F4B] text-[#0E2F4B]' : 'border-transparent text-gray-500'}`}
             >
-              {tab === 'Configuration' ? t('assets.configuration') : t('assets.attachments')}
+              {tab === 'Configuration'
+                ? t('assets.configuration')
+                : tab === 'Attachments'
+                  ? t('assets.attachments')
+                  : 'Satellite Map Integration'}
             </button>
           ))}
         </div>
       </div>
+      {hideCommercialSections && activeTab === 'Satellite Map Integration' && (
+        <div className="px-8 pb-6">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="w-64">
+              <label className="block text-sm mb-1 font-medium">Enter a latitude</label>
+              <input
+                name="latitude"
+                type="text"
+                inputMode="decimal"
+                value={form.latitude}
+                onChange={handleChange}
+                placeholder="Enter a latitude"
+                className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm h-9"
+              />
+            </div>
+            <div className="w-64">
+              <label className="block text-sm mb-1 font-medium">Enter the longitude</label>
+              <input
+                name="longitude"
+                type="text"
+                inputMode="decimal"
+                value={form.longitude}
+                onChange={handleChange}
+                placeholder="Enter the longitude"
+                className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm h-9"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={!isValidLatitude(form.latitude) || !isValidLongitude(form.longitude)}
+              onClick={() => {
+                if (!isValidLatitude(form.latitude) || !isValidLongitude(form.longitude)) return;
+                setSatelliteMap({
+                  latitude: String(form.latitude).trim(),
+                  longitude: String(form.longitude).trim(),
+                });
+              }}
+              className="h-9 px-6 rounded text-sm font-medium bg-[#002F5F] text-white hover:bg-[#0E2F4B] disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+            >
+              Enter
+            </button>
+          </div>
+          {satelliteMap && (
+            <div className="mt-4 overflow-hidden rounded-lg border border-gray-200 bg-white">
+              <iframe
+                title="Satellite map"
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(satelliteMap.latitude)},${encodeURIComponent(satelliteMap.longitude)}&z=18&t=k&output=embed`}
+                className="h-[420px] w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            </div>
+          )}
+        </div>
+      )}
       {activeTab === 'Configuration' && (
       <form onSubmit={handleSubmit} className="px-8 pt-8 pb-4">
         {/* Asset Details */}
@@ -1652,24 +1795,70 @@ const AddAssetForm = ({ userRole }) => {
                 )}
               </div>
               <div className="col-span-4">
-                <label className="block text-sm mb-1 font-medium">{t('assets.assetName')}</label>
+                <label className="block text-sm mb-1 font-medium">
+                  {t('assets.assetName')}
+                  {hideCommercialSections && <span className="text-red-500"> *</span>}
+                </label>
                 <textarea 
                   name="description" 
                   placeholder="" 
                   onChange={handleChange} 
                   value={form.description} 
-                  className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm" 
+                  className={`w-full px-3 py-2 border rounded bg-white text-sm ${hideCommercialSections && validationErrors.description ? 'border-red-500' : 'border-gray-300'}`} 
                   rows={3}
                 ></textarea>
+                {hideCommercialSections && validationErrors.description && (
+                  <p className="mt-1 text-sm text-red-600">Asset name is required</p>
+                )}
               </div>
-              {/* Location */}
+              {!hideCommercialSections && (
               <div>
                 <label className="block text-sm mb-1 font-medium">Location</label>
                 <input name="location" type="text" onChange={handleChange} value={form.location} className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm h-9" />
               </div>
+              )}
             </div>
           )}
         </div>
+        {hideCommercialSections && (
+          <>
+          <div className="mb-6">
+            <div className="text-lg font-semibold mb-2">Land Measurement</div>
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="w-64">
+                <label className="block text-sm mb-1 font-medium">Enter the value</label>
+                <input
+                  name="landMeasurement"
+                  type="text"
+                  inputMode="decimal"
+                  value={form.landMeasurement}
+                  onChange={handleChange}
+                  placeholder="Enter the value"
+                  className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm h-9"
+                />
+              </div>
+              <div className="w-40">
+                <select
+                  name="landMeasurementUnit"
+                  value={form.landMeasurementUnit}
+                  onChange={handleChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded bg-white text-sm h-9"
+                >
+                  <option value="sqft">sqft</option>
+                  <option value="cent">cent</option>
+                </select>
+              </div>
+            </div>
+            {form.landMeasurementUnit === 'cent' && landMeasurementToSqft(form.landMeasurement, 'cent') != null && (
+              <p className="mt-2 text-sm text-gray-600">
+                Stored as {landMeasurementToSqft(form.landMeasurement, 'cent')} sqft
+              </p>
+            )}
+          </div>
+          </>
+        )}
+        {!hideCommercialSections && (
+        <>
         {/* Purchase Details Section */}
         <div className="mb-6">
           <button type="button" onClick={() => toggleSection('purchase')} className="flex items-center gap-2 text-lg font-semibold mb-2 focus:outline-none">
@@ -2174,6 +2363,8 @@ const AddAssetForm = ({ userRole }) => {
             </div>
           )}
         </div>
+        </>
+        )}
 
         {/* Asset Properties */}
         {form.assetType && (
@@ -2286,16 +2477,34 @@ const AddAssetForm = ({ userRole }) => {
                       <label className="block text-xs font-medium mb-1">
                         {t('assets.documentType')} <span className="text-red-500">*</span>
                       </label>
-                      <SearchableDropdown
-                        options={documentTypes}
-                        value={att.type}
-                        onChange={(value) => updateAttachment(att.id, { type: value })}
-                        placeholder={t('assets.selectType')}
-                        searchPlaceholder="Search types..."
-                        className="w-full"
-                        displayKey="text"
-                        valueKey="id"
-                      />
+                      <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <SearchableDropdown
+                            options={documentTypes}
+                            value={att.type}
+                            onChange={(value) => updateAttachment(att.id, { type: value })}
+                            placeholder={t('assets.selectType')}
+                            searchPlaceholder="Search types..."
+                            className="w-full"
+                            displayKey="text"
+                            valueKey="id"
+                          />
+                        </div>
+                        {hideCommercialSections && (
+                          <button
+                            type="button"
+                            onClick={() => appendDocument(att)}
+                            className="h-[38px] shrink-0 rounded-md bg-[#002F5F] px-4 text-sm font-medium text-white hover:bg-[#0E2F4B]"
+                          >
+                            Append
+                          </button>
+                        )}
+                      </div>
+                      {hideCommercialSections && att.type && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Append keeps the earlier file and adds another file of the same document type.
+                        </p>
+                      )}
                     </div>
                     {(() => {
                       const selectedDocType = documentTypes.find(dt => dt.id === att.type);

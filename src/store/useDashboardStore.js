@@ -64,11 +64,13 @@ function selectDashboardAlerts(transformedAlerts) {
     alert.alertType === 'Out of stock' ||
     alert.alertType === 'Needs purchase';
 
+  const isTax = (alert) => alert.workflowType === 'TAX';
+  const taxAlerts = transformedAlerts.filter(isTax);
   const utilityAlerts = transformedAlerts.filter(isUtility);
   const inventoryAlerts = transformedAlerts.filter(isInventory);
   const inspectionAlerts = transformedAlerts.filter(isInspection);
   const maintenanceAlerts = transformedAlerts.filter(
-    (alert) => !isInspection(alert) && !isUtility(alert) && !isInventory(alert),
+    (alert) => !isInspection(alert) && !isUtility(alert) && !isInventory(alert) && !isTax(alert),
   );
 
   // Reserve slots so utility + inventory are not squeezed out by maintenance/inspection.
@@ -76,12 +78,14 @@ function selectDashboardAlerts(transformedAlerts) {
   const takeFirst = (pool) => {
     if (pool.length && picked.length < 4) picked.push(pool[0]);
   };
+  takeFirst(taxAlerts);
   takeFirst(utilityAlerts);
   takeFirst(inventoryAlerts);
   takeFirst(maintenanceAlerts);
   takeFirst(inspectionAlerts);
 
   for (const pool of [
+    taxAlerts.slice(1),
     utilityAlerts.slice(1),
     inventoryAlerts.slice(1),
     maintenanceAlerts.slice(1),
@@ -107,6 +111,8 @@ function transformNotifications(notifications) {
     let alertType = 'Regular Maintenance';
     if (notification.workflowType === 'INSPECTION') {
       alertType = 'Inspection';
+    } else if (notification.workflowType === 'TAX') {
+      alertType = 'Land Tax';
     } else if (notification.workflowType === 'WARRANTY') {
       alertType = 'Warranty Expiry';
     } else if (notification.workflowType === 'SPARE_APPROVAL' || notification.workflowType === 'SPARE_REQUESTED') {
@@ -136,6 +142,8 @@ function transformNotifications(notifications) {
     let alertText = '';
     if (alertType === 'Inspection') {
       alertText = `${notification.assetTypeName} Inspection`;
+    } else if (alertType === 'Land Tax' || alertType === 'Tax Due' || alertType === 'Tax Due Missed') {
+      alertText = notification.body || `${notification.assetId} - Land Tax`;
     } else if (alertType === 'Warranty Expiry') {
       alertText = `${notification.assetId} - ${notification.title || 'Warranty Expiry'}`;
     } else if (alertType === 'Consumption Miss Alert') {
@@ -184,7 +192,7 @@ function transformNotifications(notifications) {
           ? false
           : notification.workflowType === 'CONSUMPTION_MISS'
             ? true
-            : notification.daysUntilCutoff <= 2,
+            : notification.daysUntilCutoff != null && notification.daysUntilCutoff <= 2,
       wfamshId: notification.wfamshId,
       route: notification.route,
       workflowType: notification.workflowType,

@@ -16,6 +16,8 @@ import { useNavigation } from '../../hooks/useNavigation';
 import useColumnAccess from '../../hooks/useColumnAccess';
 import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
+import { useAcmContextStore } from '../../store/useAcmContextStore';
+import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 
 const parseAssetDocsList = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -71,6 +73,9 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
   };
   
   const { user } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const hideRealEstateEditFields = isRealEstateOrgId(user, token, appliedOrgId);
   const { 
     users, 
     vendors, 
@@ -988,7 +993,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
             )}
 
             {/* Expiry Date */}
-            {isColumnVisible('expiry_date') && (
+            {!hideRealEstateEditFields && isColumnVisible('expiry_date') && (
             <div>
               <label className="block text-sm font-medium mb-1">{t('assets.expiryDate')}</label>
               <input
@@ -1004,7 +1009,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
             )}
 
             {/* Warranty Period */}
-            {isColumnVisible('warranty_period') && (
+            {!hideRealEstateEditFields && isColumnVisible('warranty_period') && (
             <div>
               <label className="block text-sm font-medium mb-1">{t('assets.warrantyPeriod')}</label>
               {isFieldDisabled('warranty_period') ? (
@@ -1056,7 +1061,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
             )}
 
             {/* Location */}
-            {isColumnVisible('location') && (
+            {!hideRealEstateEditFields && isColumnVisible('location') && (
             <div>
               <label className="block text-sm font-medium mb-1">Location</label>
               <input
@@ -1070,7 +1075,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
             )}
 
             {/* Purchase By */}
-            {isColumnVisible('purchased_by') && (
+            {!hideRealEstateEditFields && isColumnVisible('purchased_by') && (
             <div>
               <label className="block text-sm font-medium mb-1">{t('assets.purchaseBy')}</label>
               <select
@@ -1163,7 +1168,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
           )}
 
           {/* Insurance Details */}
-          {(isColumnVisible('insurance_policy_no') || isColumnVisible('insurer') || isColumnVisible('insured_value') || isColumnVisible('insurance_start_date') || isColumnVisible('insurance_end_date') || isColumnVisible('comprehensive_insurance')) && (
+          {!hideRealEstateEditFields && (isColumnVisible('insurance_policy_no') || isColumnVisible('insurer') || isColumnVisible('insured_value') || isColumnVisible('insurance_start_date') || isColumnVisible('insurance_end_date') || isColumnVisible('comprehensive_insurance')) && (
           <>
           <div className="mb-2 text-base font-semibold">Insurance Details</div>
           <div className="grid grid-cols-3 gap-6 mb-6">
@@ -1304,6 +1309,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
           )}
 
           {/* Attached Documents */}
+          {!hideRealEstateEditFields && (
           <div className="mt-4">
             <div className="text-md font-semibold mb-2">{t('assets.documents')}</div>
             <div className="border rounded-lg bg-white mb-6 overflow-visible">
@@ -1597,6 +1603,7 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
               )}
             </div>
           </div>
+          )}
 
           {/* Action Buttons */}
           <div className="sticky bottom-0 z-30 mt-6 px-2 py-3 border-t border-gray-200 bg-white">

@@ -19,8 +19,12 @@ import { formatInrCurrency } from './consolidatedAssetRegister/utils';
 import {
   CONSOLIDATED_FIELD_ACCESSORS,
   CONSOLIDATED_REGISTER_COLUMNS,
+  LAND_AVAILABILITY_COLUMNS,
   getConsolidatedCellValue,
 } from './newReportExtrasConfig';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useAcmContextStore } from '../../store/useAcmContextStore';
+import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -40,10 +44,14 @@ function labelsForIds(ids = [], options = []) {
 }
 
 export default function ConsolidatedAssetRegister() {
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isLandAvailability = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   const { recordActionByNameWithFetch } = useAuditLog(
     REPORTS_APP_IDS.CONSOLIDATED_ASSET_REPORT,
   );
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(isLandAvailability ? 'register' : 'overview');
   const [exporting, setExporting] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef(null);
@@ -257,6 +265,7 @@ export default function ConsolidatedAssetRegister() {
           </div>
         </div>
 
+        {!isLandAvailability && (
         <FiltersBar
           draft={draft}
           setDraft={setDraft}
@@ -282,16 +291,20 @@ export default function ConsolidatedAssetRegister() {
           }}
           previewDisabled={!hasInstitution || loadingRegister}
         />
+        )}
 
-        {!hasInstitution ? (
+        {!isLandAvailability && !hasInstitution ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500">
             Select an institution and click Apply to load the report.
           </div>
         ) : (
           <>
+            {!isLandAvailability && (
             <KpiStrip consolidated={summary?.consolidated} loading={loadingSummary} />
+            )}
 
             <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              {!isLandAvailability && (
               <div className="flex border-b border-slate-100 px-2">
                 {TABS.map((t) => (
                   <button
@@ -308,14 +321,18 @@ export default function ConsolidatedAssetRegister() {
                   </button>
                 ))}
               </div>
+              )}
               <div className="p-5">
-                {tab === 'overview' && (
+                {isLandAvailability && (
+                  <h1 className="mb-4 text-lg font-semibold text-slate-900">Land Availability Report</h1>
+                )}
+                {!isLandAvailability && tab === 'overview' && (
                   <OverviewTab summary={summary} loading={loadingSummary} />
                 )}
                 {tab === 'asset-types' && (
                   <AssetTypesTab summary={summary} loading={loadingSummary} />
                 )}
-                {tab === 'register' && (
+                {(isLandAvailability || tab === 'register') && (
                   <RegisterTab
                     register={filteredRegister}
                     loading={loadingRegister}
@@ -329,8 +346,11 @@ export default function ConsolidatedAssetRegister() {
                     statuses={filterOptions.statuses}
                     onApplyRegisterFilters={applyRegisterFilters}
                     onResetRegisterFilters={resetRegisterFilters}
-                    columns={columns}
-                    setColumns={setColumns}
+                    columns={isLandAvailability ? LAND_AVAILABILITY_COLUMNS : columns}
+                    setColumns={isLandAvailability ? null : setColumns}
+                    hideFilters={isLandAvailability}
+                    tableTitle={isLandAvailability ? 'Land availability' : 'Asset register'}
+                    emptyMessage={isLandAvailability ? 'No land registered' : undefined}
                   />
                 )}
               </div>

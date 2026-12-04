@@ -4,6 +4,8 @@ import API from "../lib/axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import SearchableDropdown from './ui/SearchableDropdown';
 import { generateUUID } from '../utils/uuid';
 import useAuditLog from "../hooks/useAuditLog";
@@ -13,6 +15,10 @@ import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
 
 const AddAssetType = () => {
   const navigate = useNavigate();
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const hideRealEstateAssetTypeFields = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   const [assetType, setAssetType] = useState("");
 
   // Initialize audit logging
@@ -130,6 +136,7 @@ const AddAssetType = () => {
           const text = String(prop.property || '').trim();
           const key = text.toLowerCase();
           if (!key || seen.has(key)) continue;
+          if (hideRealEstateAssetTypeFields && key === 'total land area') continue;
           seen.add(key);
           props.push({
             id: prop.prop_id,
@@ -422,7 +429,8 @@ const AddAssetType = () => {
             </div>
           </div>
 
-          {/* Depreciation Method Dropdown */}
+          {!hideRealEstateAssetTypeFields && (
+          /* Depreciation Method Dropdown */
           <div>
             <label className="block text-sm font-medium mb-1">{t('common.depreciationMethod')}</label>
             <select
@@ -436,6 +444,7 @@ const AddAssetType = () => {
               <option value="DD">{t('assetTypes.doubleDecline')}</option>
             </select>
           </div>
+          )}
         </div>
 
         {/* Properties Selection - Enhanced UI */}
@@ -518,6 +527,8 @@ const AddAssetType = () => {
           )}
         </div>
 
+        {!hideRealEstateAssetTypeFields && (
+        <>
         {/* Second Row: Checkboxes */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="flex items-center space-x-2">
@@ -604,6 +615,8 @@ const AddAssetType = () => {
             )}
           </div>
         </div>
+        </>
+        )}
 
         </div>
         {/* Action Buttons */}

@@ -40,6 +40,8 @@ import { usePropertiesStore } from "../store/usePropertiesStore";
 import { useBreakdownReasonCodesStore } from "../store/useBreakdownReasonCodesStore";
 import { useTextMessagesStore } from "../store/useTextMessagesStore";
 import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import {
   ensureDefaultDashboardNav,
   ensureUsersInMasterData,
@@ -1223,6 +1225,7 @@ const SIDEBAR_LABEL_ORDER = [
   "utilities",
   "consumables",
   "reports",
+  "land availability report",
   "scrap",
   "admin settings",
   "master data",
@@ -1273,6 +1276,177 @@ function finalizeSidebarNavigation(items) {
   tree = stripOrphanedTopLevelDuplicates(tree);
   tree = pruneEmptyGroups(tree);
   return dedupeTopLevelNavItems(sortSidebarNav(tree));
+}
+
+const REAL_ESTATE_CONSUMABLE_APP_IDS = new Set(
+  [
+    "CONSUMABLES",
+    "CONSUMABLESMASTER",
+    "CONSUMABLESINVENTORY",
+    "CONSUMABLESUSAGE",
+    "CONSUMABLESREPORT",
+  ].map(normalizeNavAppId),
+);
+
+const REAL_ESTATE_REPORT_APP_IDS = new Set(
+  (DEFAULT_NAV_GROUP_MEMBERS.Reports || []).map(normalizeNavAppId),
+);
+
+const REAL_ESTATE_HIDDEN_TOP_LEVEL = new Set(
+  [
+    "WORKORDERMANAGEMENT",
+    "SERIALNUMBERPRINT",
+    "SNOPRINT",
+    "VENDORRENEWALAPPROVAL",
+    "HR/MANAGERAPPROVAL",
+    "PRODUCTIONAVAILREPORT",
+    "PRODUCTIONDASHBOARD",
+    "PRODUCTIONLINES",
+    "MACHAVAIL",
+    "PRODUCTIONDATA",
+    "UTILITIES",
+    "UTILITYMASTER",
+    "UTILITYATMAPPING",
+    "UTILITYCONSUMPTION",
+    "UTILITYREPORT",
+  ].map(normalizeNavAppId),
+);
+
+const REAL_ESTATE_HIDDEN_TOP_LABELS = new Set([
+  "workorder management",
+  "work order management",
+  "serial number print",
+  "vendor renewal approval",
+  "hr/manager approval",
+  "hr manager approval",
+  "production availability",
+  "utilities",
+]);
+
+/** Master Data items kept for ORG007, through Users, plus Organisation. */
+const REAL_ESTATE_MASTER_DATA_KEEP = [
+  "ASSETTYPES",
+  "BRANCHES",
+  "BRANCHDEPTMAPPING",
+  "AUDITATMAPPING",
+  "DEPARTMENTS",
+  "DEPARTMENTSADMIN",
+  "DEPARTMENTSASSET",
+  "ROLES",
+  "USERS",
+  "ORGANIZATIONS",
+].map(normalizeNavAppId);
+
+const REAL_ESTATE_MASTER_DATA_KEEP_SET = new Set(REAL_ESTATE_MASTER_DATA_KEEP);
+
+const isConsumablesNavItem = (item) => {
+  const appId = normalizeNavAppId(item?.app_id);
+  if (appId && REAL_ESTATE_CONSUMABLE_APP_IDS.has(appId)) return true;
+  return String(item?.label || "").trim().toLowerCase() === "consumables";
+};
+
+const isReportsNavGroup = (item) => {
+  if (!isNavGroup(item)) return false;
+  const appId = normalizeNavAppId(item?.app_id);
+  const label = String(item?.label || "").trim().toLowerCase();
+  return appId === "REPORTS" || label === "reports";
+};
+
+const isMasterDataNavGroup = (item) => {
+  if (!isNavGroup(item)) return false;
+  const appId = normalizeNavAppId(item?.app_id);
+  const label = String(item?.label || "").trim().toLowerCase();
+  return appId === "MASTERDATA" || label === "master data";
+};
+
+const isHiddenRealEstateTopItem = (item) => {
+  const appId = normalizeNavAppId(item?.app_id);
+  if (appId && REAL_ESTATE_HIDDEN_TOP_LEVEL.has(appId)) return true;
+  const label = String(item?.label || "").trim().toLowerCase();
+  return REAL_ESTATE_HIDDEN_TOP_LABELS.has(label);
+};
+
+const keepRealEstateMasterDataChild = (child) => {
+  const childId = normalizeNavAppId(child?.app_id);
+  if (childId && REAL_ESTATE_MASTER_DATA_KEEP_SET.has(childId)) return true;
+  const label = String(child?.label || "").trim().toLowerCase();
+  return label === "organization" || label === "organisations" || label === "organizations";
+};
+
+const findNavByAppId = (items, appId) => {
+  const target = normalizeNavAppId(appId);
+  const walk = (nodes) => {
+    for (const node of nodes || []) {
+      if (normalizeNavAppId(node?.app_id) === target) return node;
+      const found = walk(node?.children);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(items);
+};
+
+/** ORG007 only: trim Master Data and hide menus that are not used for real estate. */
+function applyRealEstateSidebar(items) {
+  if (!Array.isArray(items) || !items.length) return items;
+
+  const consolidated = findNavByAppId(items, "CONSOLIDATEDASSETREPORT");
+  const hasReportsGroup = items.some(isReportsNavGroup);
+
+  return items
+    .filter((item) => !isConsumablesNavItem(item) && !isHiddenRealEstateTopItem(item))
+    .map((item) => {
+      if (isMasterDataNavGroup(item)) {
+        const children = (item.children || [])
+          .filter(keepRealEstateMasterDataChild)
+          .sort((a, b) => {
+            const rank = (child) => {
+              const id = normalizeNavAppId(child?.app_id);
+              if (id === "ORGANIZATIONS") return REAL_ESTATE_MASTER_DATA_KEEP.length;
+              const idx = REAL_ESTATE_MASTER_DATA_KEEP.indexOf(id);
+              return idx >= 0 ? idx : REAL_ESTATE_MASTER_DATA_KEEP.length - 1;
+            };
+            return rank(a) - rank(b);
+          });
+        if (!children.length) return null;
+        return { ...item, children };
+      }
+
+      if (isReportsNavGroup(item)) {
+        if (!consolidated) return null;
+        return {
+          ...consolidated,
+          id: consolidated.id || "consolidated-asset-reports",
+          app_id: "CONSOLIDATEDASSETREPORT",
+          label: "Land Availability Report",
+          is_group: false,
+          children: undefined,
+          seq: item.seq ?? consolidated.seq,
+          access_level: consolidated.access_level || item.access_level,
+        };
+      }
+
+      const appId = normalizeNavAppId(item?.app_id);
+      if (appId && REAL_ESTATE_REPORT_APP_IDS.has(appId)) {
+        if (appId !== "CONSOLIDATEDASSETREPORT" || hasReportsGroup) return null;
+        return {
+          ...item,
+          label: "Land Availability Report",
+          is_group: false,
+          children: undefined,
+        };
+      }
+
+      if (!item.children?.length) return item;
+      const children = item.children.filter((child) => {
+        if (isConsumablesNavItem(child) || isHiddenRealEstateTopItem(child)) return false;
+        const childId = normalizeNavAppId(child?.app_id);
+        return !childId || !REAL_ESTATE_REPORT_APP_IDS.has(childId);
+      });
+      if (!children.length && isNavGroup(item)) return null;
+      return { ...item, children };
+    })
+    .filter(Boolean);
 }
 
 function repairOrphanedNavGroups(items) {
@@ -1591,6 +1765,10 @@ const DatabaseSidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
   const lastAutoOpenPathRef = useRef(null);
   const { t } = useLanguage();
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isRealEstateOrg = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   // Get admin settings mode from context (may be undefined if not in provider)
   const adminSettingsContext = useContext(AdminSettingsContext);
   const isAdminSettingsMode = adminSettingsContext?.isAdminSettingsMode || false;
@@ -1599,8 +1777,9 @@ const DatabaseSidebar = () => {
     if (isAdminSettingsMode) {
       return buildAdminSettingsSidebarNav(navigation, getAccessLevel);
     }
-    return finalizeSidebarNavigation(navigation);
-  }, [navigation, isAdminSettingsMode, getAccessLevel]);
+    const tree = finalizeSidebarNavigation(navigation);
+    return isRealEstateOrg ? applyRealEstateSidebar(tree) : tree;
+  }, [navigation, isAdminSettingsMode, getAccessLevel, isRealEstateOrg]);
 
   const toggleDropdown = (id) => {
     setOpenDropdown((current) => (current === id ? null : id));

@@ -8,6 +8,7 @@ import { useLanguage } from "../contexts/LanguageContext";
 import RouteDataLoading from "../components/loading/RouteDataLoading";
 import AcmContextSelector from "../components/AcmContextSelector";
 import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import {
   getAdminSettingsBreadcrumbLabel,
   shouldShowAdminSettingsBreadcrumb,
@@ -302,8 +303,14 @@ export default function Header() {
     /^\/reports\/breakdown-history\/([^/]+)$/,
   );
 
+  const isLandAvailabilityReport =
+    location.pathname.startsWith("/reports/consolidated-asset-register") &&
+    isRealEstateOrgId(user, useAuthStore.getState().token, useAcmContextStore.getState().appliedOrgId);
+
   const pageInfo =
-    showAdminBreadcrumb || reopenedHistoryMatch
+    isLandAvailabilityReport
+      ? { title: "Land Availability Report", subtitle: "" }
+      : showAdminBreadcrumb || reopenedHistoryMatch
       ? { title: "", subtitle: "" }
       : breakdownDetailMatch
         ? { title: t("reports.breakdownDetail.title"), subtitle: "" }

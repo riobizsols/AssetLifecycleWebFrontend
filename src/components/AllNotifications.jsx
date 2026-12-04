@@ -23,11 +23,14 @@ import {
 } from "@heroicons/react/24/outline";
 import API from "../lib/axios";
 import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 import { useLanguage } from "../contexts/LanguageContext";
 import toast from "react-hot-toast";
 import {
   ALL_TYPES,
   CATEGORIES,
+  LAND_TAX_CATEGORY,
   PRIORITIES,
   SORTS,
   TYPE_META,
@@ -126,7 +129,11 @@ const snoozeDays = (draft) => Number(draft.option === "custom" ? draft.custom : 
 
 const AllNotifications = () => {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, token } = useAuthStore();
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isRealEstate = isRealEstateOrgId(user, token, appliedOrgId);
+  const categories = isRealEstate ? [LAND_TAX_CATEGORY] : CATEGORIES;
+  const allTypes = isRealEstate ? LAND_TAX_CATEGORY.types : ALL_TYPES;
   const { t } = useLanguage();
   const tx = useCallback((key, defaultValue, options = {}) => t(key, { defaultValue, ...options }), [t]);
 
@@ -154,7 +161,10 @@ const AllNotifications = () => {
   const [pendingNotifyIds, setPendingNotifyIds] = useState({});
 
   const searchRef = useRef(null);
-  const selectedTypeSet = useMemo(() => new Set(prefs.selectedTypes), [prefs.selectedTypes]);
+  const selectedTypeSet = useMemo(
+    () => new Set(isRealEstate ? allTypes : prefs.selectedTypes),
+    [isRealEstate, allTypes, prefs.selectedTypes],
+  );
 
   const updatePrefs = (patch) => setPrefs((prev) => ({ ...prev, ...patch }));
 
@@ -237,7 +247,12 @@ const AllNotifications = () => {
     return terms.every((term) => alert.searchText.includes(term));
   }, [prefs.priority, prefs.status, terms]);
 
-  const facetPool = useMemo(() => alerts.filter(matchesNonTypeFilters), [alerts, matchesNonTypeFilters]);
+  const sourceAlerts = useMemo(
+    () => (isRealEstate ? alerts.filter((alert) => alert.type === "taxDue") : alerts),
+    [alerts, isRealEstate],
+  );
+
+  const facetPool = useMemo(() => sourceAlerts.filter(matchesNonTypeFilters), [sourceAlerts, matchesNonTypeFilters]);
 
   const typeCounts = useMemo(() => {
     const counts = {};
@@ -264,19 +279,19 @@ const AllNotifications = () => {
 
   const groups = useMemo(
     () =>
-      CATEGORIES.map((category) => ({
+      categories.map((category) => ({
         category,
         items: filtered.filter((alert) => alert.categoryId === category.id),
       })).filter((group) => group.items.length > 0),
-    [filtered],
+    [filtered, categories],
   );
 
   const stats = useMemo(() => ({
-    total: alerts.length,
-    overdue: alerts.filter((a) => a.priority === "overdue").length,
-    urgent: alerts.filter((a) => a.priority === "urgent").length,
-    unread: alerts.filter((a) => a.isUnread).length,
-  }), [alerts]);
+    total: sourceAlerts.length,
+    overdue: sourceAlerts.filter((a) => a.priority === "overdue").length,
+    urgent: sourceAlerts.filter((a) => a.priority === "urgent").length,
+    unread: sourceAlerts.filter((a) => a.isUnread).length,
+  }), [sourceAlerts]);
 
   const selectedAlerts = useMemo(
     () => filtered.filter((alert) => selectedKeys.has(alert.key)),
@@ -289,13 +304,13 @@ const AllNotifications = () => {
   }), [selectedAlerts]);
 
   const activeFilterCount =
-    (prefs.selectedTypes.length !== ALL_TYPES.length ? 1 : 0) +
+    (!isRealEstate && prefs.selectedTypes.length !== ALL_TYPES.length ? 1 : 0) +
     (prefs.priority !== "all" ? 1 : 0) +
     (prefs.status !== "all" ? 1 : 0) +
     (query ? 1 : 0);
 
   // ---- Type filter (categories) ----
-  const setTypes = (types) => updatePrefs({ selectedTypes: ALL_TYPES.filter((type) => types.has(type)) });
+  const setTypes = (types) => updatePrefs({ selectedTypes: allTypes.filter((type) => types.has(type)) });
 
   const toggleType = (type) => {
     const next = new Set(selectedTypeSet);
@@ -315,7 +330,7 @@ const AllNotifications = () => {
 
   const resetFilters = () => {
     setSearch("");
-    updatePrefs({ selectedTypes: ALL_TYPES, priority: "all", status: "all" });
+    updatePrefs({ selectedTypes: allTypes, priority: "all", status: "all" });
   };
 
   // ---- Selection ----
@@ -516,6 +531,7 @@ const AllNotifications = () => {
   };
 
   const typeLabel = (alert) => {
+    if (alert.type === "taxDue") return "Land Tax";
     if (isWarrantyAlert(alert)) return alert.alertType;
     return tx(`allNotifications.type_${alert.type}`, TYPE_META[alert.type]?.label || alert.alertType);
   };
@@ -670,6 +686,9 @@ const AllNotifications = () => {
                   </span>
             )}
           </div>
+          {alert.type === "taxDue" && alert.body && (
+            <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-gray-700">{alert.body}</p>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500">
             {alert.assetId && !String(alert.alertText || "").includes(alert.assetId) && (
               <span>{tx("allNotifications.asset", "Asset")}: <b className="font-medium text-gray-700">{alert.assetId}</b></span>
@@ -740,7 +759,7 @@ const AllNotifications = () => {
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <h2 className="text-sm font-semibold text-gray-900">{tx("allNotifications.categories", "Categories")}</h2>
         <div className="flex items-center gap-2 text-xs font-medium">
-          <button type="button" onClick={() => setTypes(new Set(ALL_TYPES))} className="text-blue-600 hover:underline">
+          <button type="button" onClick={() => setTypes(new Set(allTypes))} className="text-blue-600 hover:underline">
             {tx("allNotifications.selectAll", "Select all")}
           </button>
           <span className="text-gray-300">|</span>
@@ -750,7 +769,7 @@ const AllNotifications = () => {
         </div>
       </div>
       <ul className="divide-y divide-gray-100">
-        {CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const Icon = category.icon;
           const onCount = category.types.filter((type) => selectedTypeSet.has(type)).length;
           const count = category.types.reduce((sum, type) => sum + (typeCounts[type] || 0), 0);
@@ -1037,7 +1056,7 @@ const AllNotifications = () => {
                     <button type="button" onClick={() => updatePrefs({ status: "all" })} aria-label="Remove"><XMarkIcon className="h-3.5 w-3.5" /></button>
                   </span>
                 )}
-                {prefs.selectedTypes.length !== ALL_TYPES.length && (
+                {!isRealEstate && prefs.selectedTypes.length !== ALL_TYPES.length && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
                     {tx("allNotifications.typesSelected", "{{count}} of {{total}} types", { count: prefs.selectedTypes.length, total: ALL_TYPES.length })}
                     <button type="button" onClick={() => setTypes(new Set(ALL_TYPES))} aria-label="Remove"><XMarkIcon className="h-3.5 w-3.5" /></button>

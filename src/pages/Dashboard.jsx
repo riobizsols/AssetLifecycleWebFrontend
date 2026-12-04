@@ -23,13 +23,19 @@ import DashboardMaintenanceTrigger from "../components/DashboardMaintenanceTrigg
 import DashboardWorkflowEscalationTrigger from "../components/DashboardWorkflowEscalationTrigger";
 import { useLanguage } from "../contexts/LanguageContext";
 import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
 import { useDashboardStore } from "../store/useDashboardStore";
 import { useRevalidateOnFocus } from "../hooks/useRevalidateOnFocus";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const empIntId = useAuthStore((s) => s.user?.emp_int_id);
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isRealEstateOrg = isRealEstateOrgId(user, token, appliedOrgId);
 
   const metrics = useDashboardStore((s) => s.metrics);
   const metricsLoading = useDashboardStore((s) => s.metricsLoading);
@@ -45,6 +51,7 @@ const Dashboard = () => {
 
   const metricCards = [
     {
+      key: "totalAssets",
       title: t('dashboard.totalAssets'),
       value: metrics.totalAssets,
       icon: Package,
@@ -52,6 +59,7 @@ const Dashboard = () => {
       hoverColor: "hover:bg-blue-600",
     },
     {
+      key: "assignedAssets",
       title: t('dashboard.assignedAssets'),
       value: metrics.assignedAssets,
       icon: Users,
@@ -59,6 +67,7 @@ const Dashboard = () => {
       hoverColor: "hover:bg-sky-600",
     },
     {
+      key: "underMaintenance",
       title: t('dashboard.underMaintenance'),
       value: metrics.underMaintenance,
       icon: Wrench,
@@ -66,13 +75,17 @@ const Dashboard = () => {
       hoverColor: "hover:bg-cyan-600",
     },
     {
+      key: "decommissioned",
       title: t('dashboard.decommissioned'),
       value: metrics.decommissioned,
       icon: Ban,
       color: "bg-yellow-500",
       hoverColor: "hover:bg-yellow-600",
     },
-  ];
+  ].filter((card) => {
+    if (!isRealEstateOrg) return true;
+    return card.key !== "underMaintenance" && card.key !== "decommissioned";
+  });
 
   const summary = metrics.summary;
 
@@ -108,7 +121,7 @@ const Dashboard = () => {
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
-          {summary && (
+          {!isRealEstateOrg && summary && (
             <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg font-semibold text-gray-800">
@@ -182,7 +195,7 @@ const Dashboard = () => {
             </Card>
           )}
 
-          <Card className="cursor-pointer" onClick={() => navigate("/notifications")}>
+          <Card className={`cursor-pointer ${isRealEstateOrg ? "xl:col-span-2" : ""}`} onClick={() => navigate("/notifications")}>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-semibold">
                 {t('dashboard.notifications')}
@@ -206,25 +219,29 @@ const Dashboard = () => {
             </CardContent>
           </Card>
 
-          <ConsumableStockAlertsPanel />
+          {!isRealEstateOrg && <ConsumableStockAlertsPanel />}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:gap-6">
-          <CronJobMonitor deferMs={800} />
-        </div>
+        {!isRealEstateOrg && (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6">
+              <CronJobMonitor deferMs={800} />
+            </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:gap-6">
-          <DashboardCronJobTrigger />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:gap-6">
-          <DashboardInspectionTrigger />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:gap-6">
-          <DashboardMaintenanceTrigger />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:gap-6">
-          <DashboardWorkflowEscalationTrigger />
-        </div>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6">
+              <DashboardCronJobTrigger />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6">
+              <DashboardInspectionTrigger />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6">
+              <DashboardMaintenanceTrigger />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6">
+              <DashboardWorkflowEscalationTrigger />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

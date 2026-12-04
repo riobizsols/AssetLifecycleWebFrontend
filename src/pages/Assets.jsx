@@ -22,12 +22,20 @@ import { useCacheInvalidation } from "../hooks/useCacheInvalidation";
 import { applyListFilterChange, hasActiveListFilters } from "../utils/listFilterState";
 import { buildAssetsListFilters } from "../utils/assetsListFilters";
 import { prefetchAddAssetFormData } from "../services/addAssetFormData";
+import { useAuthStore } from "../store/useAuthStore";
+import { useAcmContextStore } from "../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../utils/realEstateOrg";
+import { downloadPropertiesExcel, downloadPropertiesPdf } from "../utils/exportPropertyPack";
 
 const Assets = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useLanguage();
+  const authUser = useAuthStore((s) => s.user);
+  const authToken = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isRealEstateOrg = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   
   // Get navigation permissions
   const { canEdit, canCreate, canDelete, getAccessLevel } = useNavigation();
@@ -89,6 +97,7 @@ const Assets = () => {
   });
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState(null);
+  const [downloadingProperties, setDownloadingProperties] = useState(false);
   const { recordActionByNameWithFetch } = useAuditLog(ASSETS_APP_ID);
 
   // Create columns with translations and apply column access
@@ -115,12 +124,14 @@ const Assets = () => {
 
   // Apply column access - filter out columns with NONE access
   // Wait for column access to load before showing columns to prevent flash
+  const realEstateHiddenColumns = new Set(["purchased_by", "expiry_date", "warranty_period"]);
   const columns = allColumns.map(col => {
     // While loading, don't show any columns (set all to invisible)
     // After loading, apply access control
+    const hiddenForRealEstate = isRealEstateOrg && realEstateHiddenColumns.has(col.name);
     const shouldBeVisible = columnAccessLoading 
       ? false // Hide all columns while loading to prevent flash
-      : isColumnVisible(col.name);
+      : !hiddenForRealEstate && isColumnVisible(col.name);
     
     // Only log if column should be hidden to reduce console noise
     if (!shouldBeVisible && !columnAccessLoading) {
@@ -343,6 +354,29 @@ const Assets = () => {
 
   // Unused confirmBulkDelete function removed
 
+  const handleDownloadProperties = async (format) => {
+    const assetIds = selectedRows
+      .map((row) => (typeof row === "string" ? row : row?.asset_id))
+      .filter(Boolean);
+    if (!assetIds.length) {
+      toast.error("Select the properties you want to download");
+      return;
+    }
+    setDownloadingProperties(true);
+    try {
+      const response = await API.post("/property-shares/export", { asset_ids: assetIds });
+      const properties = Array.isArray(response.data?.properties) ? response.data.properties : [];
+      if (!properties.length) throw new Error("No properties");
+      if (format === "pdf") downloadPropertiesPdf(properties);
+      else downloadPropertiesExcel(properties);
+      toast.success(format === "pdf" ? "PDF downloaded" : "Excel sheet downloaded");
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to download the properties");
+    } finally {
+      setDownloadingProperties(false);
+    }
+  };
+
   const handleDelete = async (row) => {
     try {
       await API.delete(`/assets/${row.asset_id}`);
@@ -543,6 +577,26 @@ const Assets = () => {
         </div>
       ) : (
       <>
+      {isRealEstateOrg && hasEditAccess && (
+        <div className="mb-3 flex justify-end gap-2">
+          <button
+            type="button"
+            disabled={downloadingProperties}
+            onClick={() => handleDownloadProperties("pdf")}
+            className="h-9 px-4 rounded text-sm font-medium bg-[#002F5F] text-white hover:bg-[#0E2F4B] disabled:opacity-60"
+          >
+            Download PDF
+          </button>
+          <button
+            type="button"
+            disabled={downloadingProperties}
+            onClick={() => handleDownloadProperties("xlsx")}
+            className="h-9 px-4 rounded text-sm font-medium border border-[#002F5F] text-[#002F5F] bg-white hover:bg-slate-50 disabled:opacity-60"
+          >
+            Download Excel
+          </button>
+        </div>
+      )}
       <ContentBox
         filters={filters}
         dateFilterField="expiry_date"
@@ -666,7 +720,7 @@ const Assets = () => {
                 data={sortedData}
                 selectedRows={selectedRows}
                 setSelectedRows={setSelectedRows}
-                onEdit={handleEdit}
+                onEdit={hasEditAccess ? handleEdit : undefined}
                 onDelete={hasDeleteAccess ? handleDelete : undefined}
                 rowKey="asset_id"
                 showCheckbox={hasEditAccess || hasDeleteAccess}

@@ -10,6 +10,9 @@ import {
 import API from "../../lib/axios";
 import toast from "react-hot-toast";
 import { useDashboardStore } from "../../store/useDashboardStore";
+import { useAuthStore } from "../../store/useAuthStore";
+import { useAcmContextStore } from "../../store/useAcmContextStore";
+import { isRealEstateOrgId } from "../../utils/realEstateOrg";
 
 const isSpareAlert = (alert) =>
   alert?.workflowType === "SPARE_APPROVAL" ||
@@ -36,6 +39,9 @@ const badgeColors = {
   "Condition Based Maintenance": "bg-cyan-100 text-cyan-800",
   "Inspection": "bg-green-100 text-green-800",
   "Vendor Contract Renewal": "bg-orange-100 text-orange-800",
+  "Land Tax": "bg-amber-100 text-amber-800",
+  "Tax Due": "bg-amber-100 text-amber-800",
+  "Tax Due Missed": "bg-red-100 text-red-800",
   "Warranty Expiry": "bg-amber-100 text-amber-800",
   "Spare Part Approval": "bg-violet-100 text-violet-800",
   "Spare Part Requested": "bg-violet-100 text-violet-800",
@@ -58,7 +64,14 @@ const resolveBadgeClass = (alertType) => {
 
 const NotificationsPanel = () => {
   const navigate = useNavigate();
-  const alerts = useDashboardStore((s) => s.notifications);
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const isRealEstateOrg = isRealEstateOrgId(user, token, appliedOrgId);
+  const storedAlerts = useDashboardStore((s) => s.notifications);
+  const alerts = isRealEstateOrg
+    ? storedAlerts.filter((alert) => alert.workflowType === "TAX")
+    : storedAlerts;
   const loading = useDashboardStore((s) => s.notificationsLoading);
   const setNotifications = useDashboardStore((s) => s.setNotifications);
   const patchAlerts = (updater) => {
@@ -227,7 +240,7 @@ const NotificationsPanel = () => {
       ) : alerts.length === 0 ? (
         <div className="flex flex-col items-center text-gray-400 py-8">
           <ExclamationTriangleIcon className="w-8 h-8 mb-2" />
-          <span className="text-sm">No upcoming maintenance alerts.</span>
+          <span className="text-sm">{isRealEstateOrg ? "No land tax notifications." : "No upcoming maintenance alerts."}</span>
         </div>
       ) : (
         <div className="space-y-3">
@@ -244,23 +257,25 @@ const NotificationsPanel = () => {
                 {(alert.isUrgent || isSpareAlert(alert)) && (
                   <ExclamationTriangleIcon className="w-5 h-5 text-red-500 mr-1" />
                 )}
-                <span className={`text-xs font-bold px-2 py-1 rounded ${resolveBadgeClass(alert.alertType)}`}>
-                  {spareAlertTypeLabel(alert.alertType)}
+                <span className={`text-xs font-bold px-2 py-1 rounded ${resolveBadgeClass(alert.workflowType === "TAX" ? "Land Tax" : alert.alertType)}`}>
+                  {alert.workflowType === "TAX" ? "Land Tax" : spareAlertTypeLabel(alert.alertType)}
                 </span>
                 {alert.isGroupMaintenance && (
                   <span className="text-xs font-semibold px-2 py-1 rounded bg-blue-100 text-blue-800">
                     Group Maintenance
                   </span>
                 )}
-                <span className={isUnreadWarranty(alert.notificationStatus) ? "font-bold text-gray-900" : "font-normal text-gray-800"}>{alert.alertText}</span>
-                {!isSpareAlert(alert) && !isStockAlert(alert) && alert.daysUntilCutoff !== undefined && (
+                <span className={`${isUnreadWarranty(alert.notificationStatus) ? "font-bold text-gray-900" : "font-normal text-gray-800"} ${alert.workflowType === "TAX" ? "line-clamp-3 whitespace-pre-line" : ""}`}>{alert.alertText}</span>
+                {!isSpareAlert(alert) && !isStockAlert(alert) && alert.workflowType !== "TAX" && alert.daysUntilCutoff !== undefined && alert.daysUntilCutoff !== null && (
                   <span className={`text-xs px-2 py-1 rounded ml-auto ${
                     alert.isUrgent 
                       ? "bg-red-100 text-red-700 font-semibold" 
                       : "bg-gray-100 text-gray-600"
                   }`}>
-                    {alert.daysUntilCutoff <= 0 
-                      ? "OVERDUE" 
+                    {alert.workflowType === "TAX" && alert.daysUntilCutoff === 0 && !alert.isOverdue
+                      ? "Due today"
+                      : alert.daysUntilCutoff <= 0
+                      ? "OVERDUE"
                       : `${alert.daysUntilCutoff} day${alert.daysUntilCutoff !== 1 ? 's' : ''} left`
                     }
                   </span>

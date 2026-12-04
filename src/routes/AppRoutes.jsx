@@ -14,6 +14,7 @@ import TenantSetup from "../pages/tenant/TenantSetup";
 import RequestAccess from "../pages/auth/RequestAccess";
 import OpsAccessRequests from "../pages/ops/OpsAccessRequests";
 import Assets from "../pages/Assets";
+import PropertyShareView from "../pages/PropertyShareView";
 import UserRoles from "../pages/masterData/UserRoles";
 import JobRoles from "../pages/masterData/JobRoles";
 import CreateJobRoleNavigation from "../components/jobRoles/CreateJobRoleNavigation";
@@ -170,6 +171,7 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/share/:token" element={<PropertyShareView />} />
         <Route path="/auth/sso/complete" element={<SsoComplete />} />
         <Route path="/setup" element={<SetupWizard />} />
         <Route path="/tenant-setup" element={<TenantSetup />} />
