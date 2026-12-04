@@ -25,6 +25,7 @@ import API from "../lib/axios";
 import { useAuthStore } from "../store/useAuthStore";
 import { useAcmContextStore } from "../store/useAcmContextStore";
 import { isRealEstateOrgId } from "../utils/realEstateOrg";
+import { isRealEstateTenant } from "../utils/tenantOrgFlags";
 import { useLanguage } from "../contexts/LanguageContext";
 import toast from "react-hot-toast";
 import {
@@ -58,6 +59,8 @@ const DEFAULT_PREFS = {
   view: "grouped",
 };
 
+const ALLOWED_PREF_TYPES = new Set([...ALL_TYPES, ...LAND_TAX_CATEGORY.types]);
+
 const loadPrefs = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
@@ -66,7 +69,7 @@ const loadPrefs = () => {
       ...DEFAULT_PREFS,
       ...saved,
       selectedTypes: Array.isArray(saved.selectedTypes)
-        ? saved.selectedTypes.filter((type) => ALL_TYPES.includes(type))
+        ? saved.selectedTypes.filter((type) => ALLOWED_PREF_TYPES.has(type))
         : ALL_TYPES,
       sort: SORTS[saved.sort] ? saved.sort : DEFAULT_PREFS.sort,
     };
@@ -131,7 +134,8 @@ const AllNotifications = () => {
   const navigate = useNavigate();
   const { user, token } = useAuthStore();
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
-  const isRealEstate = isRealEstateOrgId(user, token, appliedOrgId);
+  const isRealEstate =
+    isRealEstateOrgId(user, token, appliedOrgId) || isRealEstateTenant();
   const categories = isRealEstate ? [LAND_TAX_CATEGORY] : CATEGORIES;
   const allTypes = isRealEstate ? LAND_TAX_CATEGORY.types : ALL_TYPES;
   const { t } = useLanguage();
@@ -162,8 +166,8 @@ const AllNotifications = () => {
 
   const searchRef = useRef(null);
   const selectedTypeSet = useMemo(
-    () => new Set(isRealEstate ? allTypes : prefs.selectedTypes),
-    [isRealEstate, allTypes, prefs.selectedTypes],
+    () => new Set(prefs.selectedTypes.filter((type) => allTypes.includes(type))),
+    [allTypes, prefs.selectedTypes],
   );
 
   const updatePrefs = (patch) => setPrefs((prev) => ({ ...prev, ...patch }));
@@ -304,7 +308,11 @@ const AllNotifications = () => {
   }), [selectedAlerts]);
 
   const activeFilterCount =
-    (!isRealEstate && prefs.selectedTypes.length !== ALL_TYPES.length ? 1 : 0) +
+    (isRealEstate
+      ? (selectedTypeSet.size > 0 ? 1 : 0)
+      : prefs.selectedTypes.length !== ALL_TYPES.length
+        ? 1
+        : 0) +
     (prefs.priority !== "all" ? 1 : 0) +
     (prefs.status !== "all" ? 1 : 0) +
     (query ? 1 : 0);
@@ -330,7 +338,11 @@ const AllNotifications = () => {
 
   const resetFilters = () => {
     setSearch("");
-    updatePrefs({ selectedTypes: allTypes, priority: "all", status: "all" });
+    updatePrefs({
+      selectedTypes: isRealEstate ? [] : allTypes,
+      priority: "all",
+      status: "all",
+    });
   };
 
   // ---- Selection ----

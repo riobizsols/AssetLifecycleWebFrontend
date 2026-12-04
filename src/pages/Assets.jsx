@@ -25,6 +25,7 @@ import { prefetchAddAssetFormData } from "../services/addAssetFormData";
 import { useAuthStore } from "../store/useAuthStore";
 import { useAcmContextStore } from "../store/useAcmContextStore";
 import { isRealEstateOrgId } from "../utils/realEstateOrg";
+import { isRealEstateTenant } from "../utils/tenantOrgFlags";
 import { downloadPropertiesExcel, downloadPropertiesPdf } from "../utils/exportPropertyPack";
 
 const Assets = () => {
@@ -35,7 +36,8 @@ const Assets = () => {
   const authUser = useAuthStore((s) => s.user);
   const authToken = useAuthStore((s) => s.token);
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
-  const isRealEstateOrg = isRealEstateOrgId(authUser, authToken, appliedOrgId);
+  const isRealEstateOrg =
+    isRealEstateOrgId(authUser, authToken, appliedOrgId) || isRealEstateTenant();
   
   // Get navigation permissions
   const { canEdit, canCreate, canDelete, getAccessLevel } = useNavigation();
@@ -124,7 +126,15 @@ const Assets = () => {
 
   // Apply column access - filter out columns with NONE access
   // Wait for column access to load before showing columns to prevent flash
-  const realEstateHiddenColumns = new Set(["purchased_by", "expiry_date", "warranty_period"]);
+  const realEstateHiddenColumns = new Set([
+    "purchased_by",
+    "purchased_cost",
+    "purchased_on",
+    "expiry_date",
+    "warranty_period",
+    "group_name",
+    "group_id",
+  ]);
   const columns = allColumns.map(col => {
     // While loading, don't show any columns (set all to invisible)
     // After loading, apply access control
@@ -616,7 +626,7 @@ const Assets = () => {
           });
         } : undefined}
         onDeleteSelected={hasDeleteAccess ? handleDeleteSelected : undefined}
-        onDownload={handleDownload}
+        onDownload={isRealEstateOrg ? undefined : handleDownload}
         data={data}
         selectedRows={selectedRows}
         setSelectedRows={setSelectedRows}

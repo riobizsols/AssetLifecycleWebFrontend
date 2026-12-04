@@ -26,7 +26,7 @@ import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { useAcmContextStore } from '../../store/useAcmContextStore';
 import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
-import { isRealEstateOrg007Ui } from '../../utils/tenantOrgFlags';
+import { isRealEstateOrg007Ui, isRealEstateTenant } from '../../utils/tenantOrgFlags';
 
 const isCoordinateInRange = (value, min, max) => {
   const text = String(value ?? '').trim();
@@ -107,7 +107,9 @@ const AddAssetForm = ({ userRole }) => {
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
   const hideCommercialSections = isRealEstateOrgId(user, token, appliedOrgId);
   const { t } = useLanguage();
-  const hideOrg007Commercial = isRealEstateOrg007Ui();
+  // Registry/token, ACM org, or realestate.* host — any one is enough to hide commercial sections.
+  const hideOrg007Commercial =
+    hideCommercialSections || isRealEstateOrg007Ui() || isRealEstateTenant();
   const { 
     users, 
     vendors, 

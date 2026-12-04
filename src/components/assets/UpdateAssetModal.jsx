@@ -18,7 +18,7 @@ import { getActiveOrgId, getActiveBranchId } from '../../utils/acmContext';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
 import { useAcmContextStore } from '../../store/useAcmContextStore';
 import { isRealEstateOrgId } from '../../utils/realEstateOrg';
-import { isRealEstateOrg007Ui } from '../../utils/tenantOrgFlags';
+import { isRealEstateOrg007Ui, isRealEstateTenant } from '../../utils/tenantOrgFlags';
 
 const parseAssetDocsList = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -47,7 +47,12 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
   
   // Get column access for tblAssets
   const { isVisible: isColumnVisibleRaw, isReadOnly: isColumnReadOnly, getAccessLevel: getColumnAccessLevel, loading: columnAccessLoading } = useColumnAccess('tblAssets');
-  const hideOrg007Commercial = isRealEstateOrg007Ui();
+  const { user } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
+  const hideRealEstateEditFields = isRealEstateOrgId(user, token, appliedOrgId);
+  const hideOrg007Commercial =
+    hideRealEstateEditFields || isRealEstateOrg007Ui() || isRealEstateTenant();
   const ORG007_HIDDEN_ASSET_COLS = new Set([
     'purchased_cost',
     'purchased_on',
@@ -91,11 +96,6 @@ const UpdateAssetModal = ({ isOpen, onClose, assetData }) => {
     };
     return propertyMap[propertyName] || propertyName;
   };
-  
-  const { user } = useAuthStore();
-  const token = useAuthStore((s) => s.token);
-  const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
-  const hideRealEstateEditFields = isRealEstateOrgId(user, token, appliedOrgId);
   const { 
     users, 
     vendors, 

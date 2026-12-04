@@ -18,6 +18,7 @@ import { useAssetTypeStore } from "../store/useAssetTypeStore";
 import { useAcmContextStore } from "../store/useAcmContextStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { isRealEstateOrgId } from "../utils/realEstateOrg";
+import { isRealEstateTenant } from "../utils/tenantOrgFlags";
 import { refreshAssetTypeCaches } from "../utils/refreshAssetTypeCaches";
 import { applyListFilterChange } from "../utils/listFilterState";
 
@@ -29,7 +30,8 @@ const AssetType = () => {
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
   const authUser = useAuthStore((s) => s.user);
   const authToken = useAuthStore((s) => s.token);
-  const isRealEstateOrg = isRealEstateOrgId(authUser, authToken, appliedOrgId);
+  const isRealEstateOrg =
+    isRealEstateOrgId(authUser, authToken, appliedOrgId) || isRealEstateTenant();
   const appliedBranchId = useAcmContextStore((s) => s.appliedBranchId);
   const appliedDeptId = useAcmContextStore((s) => s.appliedDeptId);
   const data = assetTypes;
@@ -79,7 +81,18 @@ const AssetType = () => {
     { label: t('assetTypes.externalId'), name: "ext_id", visible: false }
   ].filter((col) => {
     if (!isRealEstateOrg) return true;
-    return !["maintenance_schedule", "assignment_type", "inspection_required"].includes(col.name);
+    return ![
+      "maintenance_schedule",
+      "assignment_type",
+      "inspection_required",
+      "require_spare_parts",
+      "type",
+      "parent_asset_type",
+      "created_by",
+      "created_on",
+      "changed_by",
+      "changed_on",
+    ].includes(col.name);
   });
 
   const fetchAssetTypes = async ({ force = false } = {}) => {

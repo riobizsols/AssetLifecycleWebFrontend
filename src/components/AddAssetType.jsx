@@ -21,7 +21,7 @@ const AddAssetType = () => {
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
   const hideRealEstateAssetTypeFields = isRealEstateOrgId(authUser, authToken, appliedOrgId);
   const [assetType, setAssetType] = useState("");
-  const hideOrg007AssetTypeExtras = isRealEstateOrg007Ui();
+  const hideOrg007AssetTypeExtras = hideRealEstateAssetTypeFields || isRealEstateOrg007Ui();
 
   // Initialize audit logging
   const { recordActionByNameWithFetch } = useAuditLog(ASSET_TYPES_APP_ID);

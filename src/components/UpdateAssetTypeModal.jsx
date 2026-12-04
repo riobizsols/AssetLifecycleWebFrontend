@@ -20,8 +20,6 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
   const navigate = useNavigate();
   const [assetType, setAssetType] = useState("");
   const [assignmentType, setAssignmentType] = useState("user");
-  const hideOrg007AssetTypeExtras = isRealEstateOrg007Ui();
-
   // Initialize audit logging
   const { recordActionByNameWithFetch } = useAuditLog(ASSET_TYPES_APP_ID);
   
@@ -31,6 +29,7 @@ const UpdateAssetTypeModal = ({ isOpen, onClose, assetData, isReadOnly = false }
   const authToken = useAuthStore((s) => s.token);
   const appliedOrgId = useAcmContextStore((s) => s.appliedOrgId);
   const hideRealEstateAssetTypeFields = isRealEstateOrgId(authUser, authToken, appliedOrgId);
+  const hideOrg007AssetTypeExtras = hideRealEstateAssetTypeFields || isRealEstateOrg007Ui();
   const [groupRequired, setGroupRequired] = useState(false);
   const [requireInspection, setRequireInspection] = useState(false);
   const [requireMaintenance, setRequireMaintenance] = useState(false);
