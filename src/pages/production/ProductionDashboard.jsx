@@ -565,7 +565,7 @@ export default function ProductionDashboard() {
                 <SectionHeader
                   icon={LineChart}
                   title="Rolling 12h Availability"
-                  subtitle="Hourly availability trend from downtime overlap"
+                  subtitle="Hourly availability trend from downtime overlap (IST)"
                 />
                 <div className="px-5 pb-5 pt-3">
                   {(data?.oee_12h || []).length === 0 ? (
