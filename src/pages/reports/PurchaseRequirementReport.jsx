@@ -23,7 +23,7 @@ import {
 } from './newReportExtrasConfig';
 import { exportStockPurchaseExcel, exportStockPurchasePdf } from './exportStockPurchaseReport';
 
-function KpiCard({ label, value, danger }) {
+function KpiCard({ label, value, danger, hint }) {
   return (
     <div
       className={`rounded-xl border bg-white p-4 shadow-sm ${
@@ -38,6 +38,7 @@ function KpiCard({ label, value, danger }) {
       >
         {value}
       </div>
+      {hint ? <p className="mt-1 text-[11px] leading-snug text-slate-500">{hint}</p> : null}
     </div>
   );
 }
@@ -136,9 +137,11 @@ export default function PurchaseRequirementReport() {
   }, [payload, focus, horizonDays, recordActionByNameWithFetch]);
 
   useEffect(() => {
-    if (!loadingOptions) handleView();
+    if (loadingOptions) return;
+    handleView();
+    // Re-fetch when filters change so Focus (e.g. Needs purchase) is not left blank
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingOptions]);
+  }, [loadingOptions, payload]);
 
   const rows = useMemo(() => {
     const filtered = (report?.rows || []).filter((r) => {
@@ -297,10 +300,7 @@ export default function PurchaseRequirementReport() {
                   <DropdownMultiSelect
                     options={branchOptions}
                     values={selectedBranches}
-                    onChange={(v) => {
-                      setSelectedBranches(v);
-                      setReport(null);
-                    }}
+                    onChange={setSelectedBranches}
                     placeholder="All branches"
                   />
                 )}
@@ -312,10 +312,7 @@ export default function PurchaseRequirementReport() {
                 <DropdownMultiSelect
                   options={categoryOptions}
                   values={selectedCategories}
-                  onChange={(v) => {
-                    setSelectedCategories(v);
-                    setReport(null);
-                  }}
+                  onChange={setSelectedCategories}
                   placeholder="All parts"
                 />
               </div>
@@ -326,10 +323,7 @@ export default function PurchaseRequirementReport() {
                 <select
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                   value={focus}
-                  onChange={(e) => {
-                    setFocus(e.target.value);
-                    setReport(null);
-                  }}
+                  onChange={(e) => setFocus(e.target.value)}
                 >
                   {focusOptions.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -345,10 +339,7 @@ export default function PurchaseRequirementReport() {
                 <select
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                   value={horizonDays}
-                  onChange={(e) => {
-                    setHorizonDays(Number(e.target.value));
-                    setReport(null);
-                  }}
+                  onChange={(e) => setHorizonDays(Number(e.target.value))}
                 >
                   {[7, 30, 60, 90].map((d) => (
                     <option key={d} value={d}>
@@ -368,10 +359,28 @@ export default function PurchaseRequirementReport() {
         </section>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <KpiCard label="Parts to buy" value={totals.parts_to_buy} danger />
-          <KpiCard label="Out of stock" value={totals.out_of_stock} danger />
-          <KpiCard label="WO impact" value={totals.with_wo_impact} />
-          <KpiCard label="Upcoming PM" value={totals.with_upcoming_pm} />
+          <KpiCard
+            label="Parts to buy"
+            value={totals.parts_to_buy}
+            danger
+            hint="Out of stock or at/below minimum qty"
+          />
+          <KpiCard
+            label="Out of stock"
+            value={totals.out_of_stock}
+            danger
+            hint="Available qty is 0"
+          />
+          <KpiCard
+            label="WO impact"
+            value={totals.with_wo_impact}
+            hint="Parts linked to open work orders"
+          />
+          <KpiCard
+            label="Upcoming PM"
+            value={totals.with_upcoming_pm}
+            hint={`Preventive jobs in next ${horizonDays}d with no spare request yet`}
+          />
         </div>
 
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">

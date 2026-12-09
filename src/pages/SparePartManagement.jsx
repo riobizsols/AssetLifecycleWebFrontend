@@ -108,6 +108,7 @@ const rangeForPeriod = (period) => {
 };
 
 const THRESHOLD_OPTIONS = [
+  { value: 60, label: '60 days (2 months)' },
   { value: 90, label: '90 days' },
   { value: 180, label: '180 days' },
   { value: 365, label: '365 days' },
@@ -429,14 +430,14 @@ export default function SparePartManagement() {
   const navigate = useNavigate();
   const [reportType, setReportType] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
-  const [thresholdDays, setThresholdDays] = useState(180);
+  const [thresholdDays, setThresholdDays] = useState(60);
   const [datePeriod, setDatePeriod] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [loading, setLoading] = useState(false);
   const [hasViewed, setHasViewed] = useState(false);
   const [summary, setSummary] = useState(null);
-  const [slowData, setSlowData] = useState({ rows: [], summary: null, thresholdDays: 180 });
+  const [slowData, setSlowData] = useState({ rows: [], summary: null, thresholdDays: 60 });
   const [consumption, setConsumption] = useState({ rows: [], summary: null });
   const [equipment, setEquipment] = useState({ rows: [], summary: null });
   const [holdData, setHoldData] = useState({ rows: [], summary: null });
@@ -921,7 +922,7 @@ export default function SparePartManagement() {
                     setDatePeriod('all');
                     setDateFrom('');
                     setDateTo('');
-                    setThresholdDays(180);
+                    setThresholdDays(60);
                   }}
                 >
                   <option value="">Select report type</option>
@@ -953,7 +954,7 @@ export default function SparePartManagement() {
                     ))}
                   </select>
                   <p className="text-xs text-slate-500">
-                    Used to class Fast / Slow / Non-moving stock.
+                    Idle beyond this → Non-moving; above half → Slow (default 60 days / 2 months).
                   </p>
                 </div>
               )}

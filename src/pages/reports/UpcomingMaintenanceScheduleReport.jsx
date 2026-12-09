@@ -45,7 +45,7 @@ export default function UpcomingMaintenanceScheduleReport() {
 
   const [allTypes, setAllTypes] = useState([]);
   const [selectedAssetTypes, setSelectedAssetTypes] = useState([]);
-  const [period, setPeriod] = useState('upcoming_90');
+  const [period, setPeriod] = useState('upcoming_15');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [loadingTypes, setLoadingTypes] = useState(true);
@@ -188,6 +188,7 @@ export default function UpcomingMaintenanceScheduleReport() {
 
   const periodLabel = useMemo(() => {
     if (report?.period?.label) return report.period.label;
+    if (period === 'upcoming_15') return 'Next 15 days';
     if (period === 'upcoming_30') return 'Next 30 days';
     if (period === 'upcoming_90') return 'Next 90 days';
     if (period === 'current_month') return 'Current month';
@@ -286,6 +287,7 @@ export default function UpcomingMaintenanceScheduleReport() {
                     setReport(null);
                   }}
                 >
+                  <option value="upcoming_15">Next 15 days (incl. overdue)</option>
                   <option value="upcoming_30">Next 30 days (incl. overdue)</option>
                   <option value="upcoming_90">Next 90 days (incl. overdue)</option>
                   <option value="current_month">Current month</option>

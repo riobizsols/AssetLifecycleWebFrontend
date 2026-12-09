@@ -87,7 +87,7 @@ function AvailBar({ value }) {
   );
 }
 
-function Kpi({ icon: Icon, label, value, hint, tone = 'slate' }) {
+function Kpi({ icon: Icon, label, value, hint, tone = 'slate', compact = false }) {
   const tones = {
     slate: 'bg-slate-100 text-slate-700',
     emerald: 'bg-emerald-50 text-emerald-700',
@@ -98,13 +98,32 @@ function Kpi({ icon: Icon, label, value, hint, tone = 'slate' }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className={`rounded-xl p-2.5 ${tones[tone] || tones.slate}`}>
+        <div className={`shrink-0 rounded-xl p-2.5 ${tones[tone] || tones.slate}`}>
           <Icon className="h-5 w-5" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="truncate text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
-          {hint ? <p className="truncate text-xs text-slate-500">{hint}</p> : null}
+          <p
+            className={
+              compact
+                ? 'text-sm font-semibold tabular-nums leading-snug text-slate-900 break-words'
+                : 'truncate text-2xl font-semibold tabular-nums text-slate-900'
+            }
+            title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
+          >
+            {value}
+          </p>
+          {hint ? (
+            <p
+              className={
+                compact
+                  ? 'mt-0.5 text-xs text-slate-500 break-words'
+                  : 'truncate text-xs text-slate-500'
+              }
+            >
+              {hint}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>
@@ -156,9 +175,29 @@ export default function ProductionAvailabilityReport() {
           line_id: lineId || undefined,
         });
         setDayData(data);
+        const rows = data?.rows || [];
+        // Expand the day with most downtime (falls back to lowest availability, then first day)
+        let focus = rows[0];
+        for (const r of rows) {
+          const down = Number(r.downtime_minutes);
+          const focusDown = Number(focus?.downtime_minutes);
+          if (Number.isFinite(down) && (!Number.isFinite(focusDown) || down > focusDown)) {
+            focus = r;
+            continue;
+          }
+          if (
+            (!Number.isFinite(down) || down === 0) &&
+            (!Number.isFinite(focusDown) || focusDown === 0) &&
+            Number(r.daywise_availability) < Number(focus?.daywise_availability)
+          ) {
+            focus = r;
+          }
+        }
         const open = {};
-        (data?.rows || []).forEach((r, i) => {
-          if (i === 0) open[r.date] = true;
+        if (focus?.date) open[focus.date] = true;
+        // Also open any other day that has downtime so it is not hidden
+        rows.forEach((r) => {
+          if (Number(r.downtime_minutes) > 0) open[r.date] = true;
         });
         setExpandedDays(open);
       } else {
@@ -183,9 +222,9 @@ export default function ProductionAvailabilityReport() {
 
   useEffect(() => {
     apply();
-    // load on mount and whenever tab changes so Day / Shift views stay filled
+    // Refresh when tab or filters change so downtime matches the selected line/range
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, lineId, from, to, date]);
 
   const dayKpis = useMemo(() => {
     const rows = dayData?.rows || [];
@@ -208,7 +247,8 @@ export default function ProductionAvailabilityReport() {
       avg: Math.round(avg * 10) / 10,
       totalDown,
       assetDays,
-      worstLabel: worst ? `${worst.date} · ${Number(worst.daywise_availability).toFixed(1)}%` : '—',
+      worstDate: worst?.date || '—',
+      worstPct: worst ? `${Number(worst.daywise_availability).toFixed(1)}% avail` : undefined,
       planned: rows[0]?.planned_minutes,
     };
   }, [dayData]);
@@ -388,8 +428,10 @@ export default function ProductionAvailabilityReport() {
                 <Kpi
                   icon={AlertTriangle}
                   label="Lowest day"
-                  value={dayKpis.worstLabel}
+                  value={dayKpis.worstDate}
+                  hint={dayKpis.worstPct}
                   tone="rose"
+                  compact
                 />
               </div>
             )}
@@ -436,6 +478,19 @@ export default function ProductionAvailabilityReport() {
                           <p className="mt-0.5 text-xs text-slate-500">
                             Planned {fmtMin(r.planned_minutes)} · {assets.length} machine
                             {assets.length === 1 ? '' : 's'}
+                            {' · '}
+                            <span
+                              className={
+                                Number(r.downtime_minutes) > 0
+                                  ? 'font-medium text-rose-600'
+                                  : undefined
+                              }
+                            >
+                              Downtime {fmtMin(
+                                r.downtime_minutes ??
+                                  assets.reduce((s, a) => s + (Number(a.downtime_minutes) || 0), 0),
+                              )}
+                            </span>
                           </p>
                         </div>
                         <div className="hidden w-40 sm:block">
@@ -576,6 +631,21 @@ export default function ProductionAvailabilityReport() {
                           <p className="mt-0.5 text-xs text-slate-500">
                             {windowLabel} · Planned {fmtMin(r.planned_minutes)} · {assets.length}{' '}
                             machine{assets.length === 1 ? '' : 's'}
+                            {' · '}
+                            <span
+                              className={
+                                Number(r.downtime_minutes) > 0 ||
+                                assets.some((a) => Number(a.downtime_minutes) > 0)
+                                  ? 'font-medium text-rose-600'
+                                  : undefined
+                              }
+                            >
+                              Downtime{' '}
+                              {fmtMin(
+                                r.downtime_minutes ??
+                                  assets.reduce((s, a) => s + (Number(a.downtime_minutes) || 0), 0),
+                              )}
+                            </span>
                           </p>
                         </div>
                         <div className="hidden w-40 sm:block">
