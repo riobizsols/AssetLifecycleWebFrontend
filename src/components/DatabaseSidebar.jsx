@@ -665,7 +665,7 @@ function hideReopenedBreakdowns(items) {
   return stripReopened(items);
 }
 
-/** Production suite is NGP (ORG003) + KMCH (ORG004) only. */
+/** Production suite: manufacturing tenant + NGP (ORG003) / KMCH (ORG004). */
 function hideProductionNavForOtherOrgs(items) {
   if (!items?.length || isProductionFeatureOrg(getActiveOrgId())) return items;
 

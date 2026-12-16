@@ -86,7 +86,7 @@ export default function ProtectedRoute({
     );
   }
 
-  // Production suite: NGP (ORG003) + KMCH (ORG004) only
+  // Production suite: manufacturing tenant + NGP (ORG003) / KMCH (ORG004)
   if (
     requiredAppId &&
     PRODUCTION_APP_ID_SET.has(String(requiredAppId).toUpperCase()) &&
