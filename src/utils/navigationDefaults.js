@@ -49,6 +49,8 @@ export const HIDDEN_SIDEBAR_APP_IDS = new Set([
   'INSPECTIONFREQUENCY',
   'INSPECTIONCHECKLISTS',
   'ASSETTYPECHECKLISTMAPPING',
+  // Sub Category is managed on the Category add/edit form — no separate menu
+  'INVENTORYSUBCATEGORY',
 ]);
 
 /** Sidebar group labels hidden when app_id is null. */

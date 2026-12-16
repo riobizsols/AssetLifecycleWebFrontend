@@ -77,6 +77,22 @@ export default function Header() {
       title: "Utility Consumption Report",
       subtitle: "",
     },
+    "/inventory/category": {
+      title: "Category",
+      subtitle: "Inventory",
+    },
+    "/inventory/sub-category": {
+      title: "Sub Category",
+      subtitle: "Inventory",
+    },
+    "/inventory/category/add": {
+      title: "Add Category",
+      subtitle: "Inventory",
+    },
+    "/inventory/category/edit": {
+      title: "Edit Category",
+      subtitle: "Inventory",
+    },
     "/master-data/vendors/add": { title: t('vendors.addVendor'), subtitle: "" },
     "/master-data/prod-serv": { title: t('masterDataTitles.prodServ'), subtitle: "" },
     "/master-data/spare-parts": { title: t('navigation.sparePartLot'), subtitle: "" },
