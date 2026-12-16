@@ -52,6 +52,13 @@ function formatDuration(mins) {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+/** Format MTBF minutes from API (operating time ÷ failures). */
+function formatMtbf(mins) {
+  if (mins == null || Number.isNaN(Number(mins))) return '—';
+  const n = Math.round(Number(mins));
+  return formatDuration(n);
+}
+
 function todayISO() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -513,7 +520,7 @@ export default function MachineAvailability() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+              <table className="w-full min-w-[820px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-[#0E2F4B] text-left text-xs font-semibold uppercase tracking-wide text-white/90">
                     <th className="px-4 py-3">Machine</th>
@@ -521,6 +528,12 @@ export default function MachineAvailability() {
                     <th className="px-4 py-3">End</th>
                     <th className="px-4 py-3">Duration</th>
                     <th className="px-4 py-3">Reason</th>
+                    <th
+                      className="px-4 py-3"
+                      title="MTBF = operating time ÷ failures. Past days count in full; today only up to the current time."
+                    >
+                      MTBF
+                    </th>
                     {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
                 </thead>
@@ -528,6 +541,11 @@ export default function MachineAvailability() {
                   {rows.map((row) => {
                     const mins = durationMinutes(row.break_start, row.break_end);
                     const editing = panelOpen && editingId === row.machaval_id;
+                    const mtbfLabel = formatMtbf(row.mtbf_minutes);
+                    const mtbfTitle =
+                      row.mtbf_failures > 0
+                        ? `Elapsed ${formatDuration(Math.round(Number(row.mtbf_elapsed_minutes ?? row.mtbf_planned_minutes) || 0))} − downtime ${formatDuration(Math.round(Number(row.mtbf_downtime_minutes) || 0))} = operating ${formatDuration(Math.round(Number(row.mtbf_operating_minutes) || 0))} ÷ ${row.mtbf_failures} failure${row.mtbf_failures === 1 ? '' : 's'} (today capped at now)`
+                        : 'No failures in range';
                     return (
                       <tr
                         key={row.machaval_id}
@@ -571,6 +589,14 @@ export default function MachineAvailability() {
                         </td>
                         <td className="max-w-[200px] truncate px-4 py-3 text-slate-600">
                           {row.reason || '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-800"
+                            title={mtbfTitle}
+                          >
+                            {mtbfLabel}
+                          </span>
                         </td>
                         {canEdit && (
                           <td className="px-4 py-3">
