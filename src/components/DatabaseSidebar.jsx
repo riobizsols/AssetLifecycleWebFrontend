@@ -153,6 +153,7 @@ const DEFAULT_NAV_GROUP_MEMBERS = {
   Scrap: ["SCRAPASSETS", "SCRAPMAINTENANCEAPPROVAL", "SCRAPSALES"],
   Utilities: ["UTILITYMASTER", "UTILITYATMAPPING", "UTILITYCONSUMPTION"],
   Consumables: ["CONSUMABLESMASTER", "CONSUMABLESINVENTORY", "CONSUMABLESUSAGE"],
+  Inventory: ["INVENTORYCATEGORY"],
   Inspection: [
     "INSPECTIONAPPROVAL",
     "INSPECTIONVIEW",
@@ -1082,6 +1083,10 @@ const CONSUMABLES_MENU_DEFS = [
   { app_id: "CONSUMABLESUSAGE", label: "Consumables Usage", seq: 3 },
 ];
 
+const INVENTORY_MENU_DEFS = [
+  { app_id: "INVENTORYCATEGORY", label: "Category", seq: 1 },
+];
+
 /**
  * Ensure a menu group + its screens appear for admin/master-data users
  * even when tenant nav has not been backfilled yet.
@@ -1199,6 +1204,15 @@ function ensureConsumablesMenus(items) {
     groupLabel: "Consumables",
     groupSeq: 13,
     idPrefix: "consumables",
+  });
+}
+
+function ensureInventoryMenus(items) {
+  return ensureMenuGroup(items, {
+    defs: INVENTORY_MENU_DEFS,
+    groupLabel: "Inventory",
+    groupSeq: 15,
+    idPrefix: "inventory",
   });
 }
 
@@ -1334,6 +1348,7 @@ function finalizeSidebarNavigation(items) {
   tree = ensureUtilityMenus(tree);
   tree = ensureUtilityReportMenu(tree);
   tree = ensureConsumablesMenus(tree);
+  tree = ensureInventoryMenus(tree);
   tree = ensureDomainNavGroups(tree);
   tree = sortMasterDataNavOrder(tree);
   tree = sortScrapNavOrder(tree);
@@ -2097,6 +2112,7 @@ const DatabaseSidebar = () => {
     CONSUMABLESMASTER: "/consumables/master",
     CONSUMABLESINVENTORY: "/consumables/inventory",
     CONSUMABLESUSAGE: "/consumables/usage",
+    INVENTORYCATEGORY: "/inventory/category",
     PRODSERV: "/master-data/prod-serv",  //no required
     ROLES: "/master-data/uploads",
     USERS: "/master-data/user-roles",
@@ -2295,6 +2311,7 @@ const DatabaseSidebar = () => {
       CONSUMABLESMASTER: Package,
       CONSUMABLESINVENTORY: Database,
       CONSUMABLESUSAGE: ClipboardList,
+      INVENTORYCATEGORY: Tag,
       VENDORS: Truck,
       SPAREPARTS: Package,
       SPAREPARTSCONFIG: Package,

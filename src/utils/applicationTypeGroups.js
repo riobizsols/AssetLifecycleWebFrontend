@@ -110,6 +110,7 @@ const APPLICATION_TYPE_APP_IDS = {
   ],
   UTILITIES: ["UTILITYMASTER", "UTILITYATMAPPING", "UTILITYCONSUMPTION"],
   CONSUMABLES: ["CONSUMABLESMASTER", "CONSUMABLESINVENTORY", "CONSUMABLESUSAGE"],
+  INVENTORY: ["INVENTORYCATEGORY"],
   CERTIFICATIONS: [
     "CERTIFICATIONS",
     "EMPLOYEE TECH CERTIFICATION",
@@ -136,6 +137,7 @@ export const APPLICATION_TYPE_OPTIONS = [
   { id: "MASTER_DATA", label: "Master Data" },
   { id: "UTILITIES", label: "Utilities" },
   { id: "CONSUMABLES", label: "Consumables" },
+  { id: "INVENTORY", label: "Inventory" },
   { id: "CERTIFICATIONS", label: "Certifications" },
   { id: "BREAKDOWNS", label: "Breakdowns" },
   { id: "WORKORDER", label: "Work Order Management" },

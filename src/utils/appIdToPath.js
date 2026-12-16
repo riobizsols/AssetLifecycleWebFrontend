@@ -76,6 +76,7 @@ export const APP_ID_TO_PATH = {
   CONSUMABLESMASTER: '/consumables/master',
   CONSUMABLESINVENTORY: '/consumables/inventory',
   CONSUMABLESUSAGE: '/consumables/usage',
+  INVENTORYCATEGORY: '/inventory/category',
   ROLES: '/master-data/uploads',
   USERS: '/master-data/user-roles',
   USERROLES: '/master-data/job-roles',

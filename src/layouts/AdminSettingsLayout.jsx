@@ -1,6 +1,7 @@
 // src/layouts/AdminSettingsLayout.jsx
 import { useEffect } from "react";
 import DatabaseSidebar from "../components/DatabaseSidebar";
+import WhatsAppFloatingButton from "../components/whatsapp/WhatsAppFloatingButton";
 import Header from "./Header";
 import { AdminSettingsProvider, useAdminSettings } from "../contexts/AdminSettingsContext";
 
@@ -26,6 +27,9 @@ const AdminSettingsLayoutContent = ({ children }) => {
           <div className="min-w-0 w-full max-w-none flex-1">{children}</div>
         </main>
       </div>
+
+      {/* ORG004-only WhatsApp document sharing */}
+      <WhatsAppFloatingButton />
     </div>
   );
 };

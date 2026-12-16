@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import DatabaseSidebar from "../components/DatabaseSidebar";
+import WhatsAppFloatingButton from "../components/whatsapp/WhatsAppFloatingButton";
 import Header from "./Header";
 import { markAppShellActive } from "../utils/appShell";
 
@@ -31,6 +32,9 @@ export default function MainLayout({ children }) {
           </div>
         </main>
       </div>
+
+      {/* ORG004-only WhatsApp document sharing */}
+      <WhatsAppFloatingButton />
     </div>
   );
 }

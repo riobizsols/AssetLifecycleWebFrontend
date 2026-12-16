@@ -31,6 +31,9 @@ import UtilityConsumptionReport from "../pages/utility/UtilityConsumptionReport"
 import ConsumablesMaster from "../pages/consumables/ConsumablesMaster";
 import ConsumablesInventory from "../pages/consumables/ConsumablesInventory";
 import ConsumablesUsage from "../pages/consumables/ConsumablesUsage";
+import InventoryCategory from "../pages/inventory/InventoryCategory";
+import InventorySubCategory from "../pages/inventory/InventorySubCategory";
+import AddInventoryCategory from "../pages/inventory/AddInventoryCategory";
 import AddBranch from "../components/AddBranch";
 import DepartmentsAdmin from "../pages/masterData/DepartmentsAdmin";
 import DepartmentsAsset from "../pages/masterData/DepartmentsAsset";
@@ -1353,6 +1356,46 @@ export default function AppRoutes() {
             <ProtectedRoute requiredAppId="CONSUMABLESMASTER">
               <MainLayout>
                 <ConsumablesMaster />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/category"
+          element={
+            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
+              <MainLayout>
+                <InventoryCategory />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/category/add"
+          element={
+            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
+              <MainLayout>
+                <AddInventoryCategory />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/category/edit/:catId"
+          element={
+            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
+              <MainLayout>
+                <AddInventoryCategory />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/sub-category"
+          element={
+            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
+              <MainLayout>
+                <InventorySubCategory />
               </MainLayout>
             </ProtectedRoute>
           }
