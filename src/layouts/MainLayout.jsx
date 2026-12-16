@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import DatabaseSidebar from "../components/DatabaseSidebar";
 import Header from "./Header";
+import { markAppShellActive } from "../utils/appShell";
 
 export default function MainLayout({ children }) {
   const { pathname } = useLocation();
@@ -11,6 +12,11 @@ export default function MainLayout({ children }) {
   useEffect(() => {
     document.body.style.overflow = "";
   }, [pathname]);
+
+  // Per-tab marker so Production Dashboard can detect "opened in a new tab"
+  useEffect(() => {
+    markAppShellActive();
+  }, []);
 
   return (
     <div className="flex h-screen overflow-hidden">

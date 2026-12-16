@@ -54,6 +54,8 @@ import {
 import {
   isRealEstateOrg007Ui,
   REAL_ESTATE_ORG007_HIDDEN_NAV_APP_IDS,
+  isProductionFeatureOrg,
+  PRODUCTION_NAV_APP_IDS,
 } from "../utils/tenantOrgFlags";
 import { getActiveOrgId } from "../utils/acmContext";
 import {
@@ -173,6 +175,8 @@ const DEFAULT_NAV_GROUP_MEMBERS = {
     "VENDORS",
     "SPAREPARTSCONFIG",
     "SPAREPARTMASTER",
+    "ITEMBRAND",
+    "ITEMSMASTER",
     "MAINTENANCESCHEDULE",
   ],
   Reports: [
@@ -658,6 +662,36 @@ function hideReopenedBreakdowns(items) {
       .filter(Boolean);
 
   return stripReopened(items);
+}
+
+/** Production suite is NGP (ORG003) + KMCH (ORG004) only. */
+function hideProductionNavForOtherOrgs(items) {
+  if (!items?.length || isProductionFeatureOrg(getActiveOrgId())) return items;
+
+  const hidden = new Set(PRODUCTION_NAV_APP_IDS.map((id) => normalizeNavAppId(id)));
+
+  const strip = (nodes) =>
+    (nodes || [])
+      .map((item) => {
+        if (isNavGroup(item)) {
+          const children = strip(item.children);
+          const label = String(item.label || item.text || item.name || "").toLowerCase();
+          if (
+            (!children || children.length === 0) &&
+            label.includes("production")
+          ) {
+            return null;
+          }
+          return { ...item, children };
+        }
+        if (hidden.has(normalizeNavAppId(item.app_id))) return null;
+        const label = String(item.label || item.text || item.name || "").toLowerCase();
+        if (label.includes("production dashboard") || label === "production") return null;
+        return item;
+      })
+      .filter(Boolean);
+
+  return strip(items);
 }
 
 /** Real Estate ORG007 only: strip Utilities, Consumables, Asset Workflow History. */
@@ -1290,6 +1324,7 @@ function finalizeSidebarNavigation(items) {
   tree = repairOrphanedNavGroups(tree);
   tree = flattenApprovalsGroup(tree);
   tree = hideReopenedBreakdowns(tree);
+  tree = hideProductionNavForOtherOrgs(tree);
   tree = hideRealEstateOrg007Nav(tree);
   tree = moveSparePartsMenusToGroup(tree);
   tree = moveSparePartConsumptionReportToReports(tree);
@@ -1307,6 +1342,8 @@ function finalizeSidebarNavigation(items) {
   tree = hideSidebarNavItems(tree);
   // Re-apply after ensure* so ORG007 never gets Utilities/Consumables re-injected
   tree = hideRealEstateOrg007Nav(tree);
+  // Re-apply so Production is never re-injected for non-NGP/KMCH orgs
+  tree = hideProductionNavForOtherOrgs(tree);
   tree = stripOrphanedTopLevelDuplicates(tree);
   tree = pruneEmptyGroups(tree);
   return dedupeTopLevelNavItems(sortSidebarNav(tree));
@@ -1989,6 +2026,8 @@ const DatabaseSidebar = () => {
     SPAREPARTS: "/master-data/spare-parts",
     SPAREPARTSCONFIG: "/master-data/spare-parts-configuration",
     SPAREPARTMASTER: "/master-data/spare-part",
+    ITEMBRAND: "/master-data/item-brand",
+    ITEMSMASTER: "/master-data/items-master",
     INSPECTIONCHECKLISTS: "/adminsettings/configuration/inspection-checklists",
     INSPECTIONFREQUENCY: "/adminsettings/configuration/inspection-frequency",
     ASSETTYPECHECKLISTMAPPING: "/adminsettings/configuration/asset-type-checklist-mapping",
@@ -2260,6 +2299,8 @@ const DatabaseSidebar = () => {
       SPAREPARTS: Package,
       SPAREPARTSCONFIG: Package,
       SPAREPARTMASTER: Package,
+      ITEMBRAND: Tag,
+      ITEMSMASTER: Package,
       INSPECTIONCHECKLISTS: ClipboardList,
       PRODSERV: Briefcase,
       ROLES: Shield,
@@ -2701,13 +2742,21 @@ const DatabaseSidebar = () => {
                 const childActive = requiresExactMatch
                   ? location.pathname === childPath
                   : isNavItemPathActive(child.app_id, childPath);
+                const openProductionFullscreen =
+                  normalizeNavAppId(child.app_id) === "PRODUCTIONDASHBOARD";
 
                 return (
                   <li key={child.id} className="mb-1">
                     <NavLink
-                      to={childPath}
-                      state={navLinkState}
+                      to={
+                        openProductionFullscreen
+                          ? "/production/dashboard?fullscreen=1"
+                          : childPath
+                      }
+                      state={openProductionFullscreen ? undefined : navLinkState}
                       end={requiresExactMatch}
+                      target={openProductionFullscreen ? "_blank" : undefined}
+                      rel={openProductionFullscreen ? "noopener noreferrer" : undefined}
                       onMouseEnter={() => prefetchRouteData(child.app_id)}
                       className={() => {
                         return `group flex items-center gap-2 px-4 py-2 rounded text-sm ${
@@ -2716,7 +2765,11 @@ const DatabaseSidebar = () => {
                             : "hover:bg-[#143d65] text-white"
                         }`;
                       }}
-                      title={translateLabel(child.label, child.app_id)}
+                      title={
+                        openProductionFullscreen
+                          ? `${translateLabel(child.label, child.app_id)} (opens full screen)`
+                          : translateLabel(child.label, child.app_id)
+                      }
                     >
                       {ChildIconComponent && (
                         <ChildIconComponent className="flex-shrink-0" />
@@ -2767,13 +2820,21 @@ const DatabaseSidebar = () => {
     const isActiveForAdminRoute = requiresExactMatch
       ? location.pathname === path
       : undefined;
+    const openProductionFullscreen =
+      normalizeNavAppId(item.app_id) === "PRODUCTIONDASHBOARD";
 
     return (
       <li key={getNavItemKey(item)} className="mb-2">
         <NavLink
-          to={path}
-          state={navLinkState}
+          to={
+            openProductionFullscreen
+              ? "/production/dashboard?fullscreen=1"
+              : path
+          }
+          state={openProductionFullscreen ? undefined : navLinkState}
           end={requiresExactMatch || resolveNavAppId(item.app_id) === "DASHBOARD"}
+          target={openProductionFullscreen ? "_blank" : undefined}
+          rel={openProductionFullscreen ? "noopener noreferrer" : undefined}
           onMouseEnter={() => prefetchRouteData(item.app_id)}
           className={({ isActive }) => {
             const active = requiresExactMatch
@@ -2785,7 +2846,13 @@ const DatabaseSidebar = () => {
                 : "hover:bg-[#143d65] text-white"
             }`;
           }}
-          title={!collapsed ? translateLabel(item.label, item.app_id) : ""}
+          title={
+            !collapsed
+              ? openProductionFullscreen
+                ? `${translateLabel(item.label, item.app_id)} (opens full screen)`
+                : translateLabel(item.label, item.app_id)
+              : ""
+          }
         >
           {IconComponent && <IconComponent className="flex-shrink-0" />}
           {!collapsed && (

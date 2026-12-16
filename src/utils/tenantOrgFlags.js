@@ -30,3 +30,33 @@ export const REAL_ESTATE_ORG007_HIDDEN_NAV_APP_IDS = [
   'CONSUMABLESUSAGE',
   'ASSETWORKFLOWHISTORY',
 ];
+
+/** NGP tenant host (includes ngp.localhost for local ACM). */
+export function isNgpTenant(hostname = typeof window !== 'undefined' ? window.location.hostname : '') {
+  const host = String(hostname || '').toLowerCase();
+  return host === 'ngp.rioassetmanagement.net' || host.startsWith('ngp.');
+}
+
+/** NGP Group (ORG003) + KMCH (ORG004) on the NGP tenant. */
+export const PRODUCTION_FEATURE_ORG_IDS = new Set(['ORG003', 'ORG004']);
+
+/**
+ * Production Dashboard / Lines / Availability are NGP + KMCH only.
+ * Hidden for every other org (and other tenants such as manufacturing).
+ * `subdomain` covers mobile (apex host) where login payload carries tenant subdomain.
+ */
+export function isProductionFeatureOrg(orgId = getActiveOrgId(), { subdomain } = {}) {
+  const id = String(orgId || '').toUpperCase();
+  if (!PRODUCTION_FEATURE_ORG_IDS.has(id)) return false;
+  if (isNgpTenant()) return true;
+  return String(subdomain || '').toLowerCase() === 'ngp';
+}
+
+/** Sidebar / route app_ids to strip when Production is not enabled for the active org. */
+export const PRODUCTION_NAV_APP_IDS = [
+  'PRODUCTIONDASHBOARD',
+  'PRODUCTIONLINES',
+  'MACHAVAIL',
+  'PRODUCTIONDATA',
+  'PRODUCTIONAVAILREPORT',
+];

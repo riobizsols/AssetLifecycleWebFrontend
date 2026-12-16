@@ -10,6 +10,8 @@ export const APP_ID_TO_PATH = {
   VENDORS: '/master-data/vendors',
   SPAREPARTS: '/master-data/spare-parts',
   SPAREPARTMASTER: '/master-data/spare-part',
+  ITEMBRAND: '/master-data/item-brand',
+  ITEMSMASTER: '/master-data/items-master',
   SPAREPARTSCONFIG: '/master-data/spare-parts-configuration',
   INSPECTIONCHECKLISTS: '/adminsettings/configuration/inspection-checklists',
   INSPECTIONFREQUENCY: '/adminsettings/configuration/inspection-frequency',

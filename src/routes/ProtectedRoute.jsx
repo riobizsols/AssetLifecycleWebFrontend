@@ -1,6 +1,15 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 import { useNavigation } from "../hooks/useNavigation";
+import {
+  isProductionFeatureOrg,
+  PRODUCTION_NAV_APP_IDS,
+} from "../utils/tenantOrgFlags";
+import { getActiveOrgId } from "../utils/acmContext";
+
+const PRODUCTION_APP_ID_SET = new Set(
+  PRODUCTION_NAV_APP_IDS.map((id) => String(id).toUpperCase()),
+);
 
 export default function ProtectedRoute({
   children,
@@ -68,6 +77,23 @@ export default function ProtectedRoute({
     }
   } else if (requiredAppId && !hasAccess(requiredAppId)) {
     console.log("Access denied. User does not have access to app:", requiredAppId);
+    return (
+      <Navigate
+        to="/not-authorized"
+        replace
+        state={{ from: location.pathname, requiredAppId }}
+      />
+    );
+  }
+
+  // Production suite: NGP (ORG003) + KMCH (ORG004) only
+  if (
+    requiredAppId &&
+    PRODUCTION_APP_ID_SET.has(String(requiredAppId).toUpperCase()) &&
+    !isProductionFeatureOrg(getActiveOrgId() || user?.org_id, {
+      subdomain: user?.subdomain,
+    })
+  ) {
     return (
       <Navigate
         to="/not-authorized"

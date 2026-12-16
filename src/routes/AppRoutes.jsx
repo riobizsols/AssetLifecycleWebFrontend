@@ -47,6 +47,9 @@ import AddSparePartCategory from "../components/spareParts/AddSparePartCategory"
 import AddSparePartAssetTypeMapping from "../components/spareParts/AddSparePartAssetTypeMapping";
 import Properties from "../pages/masterData/Properties";
 import BreakdownReasonCodes from "../pages/masterData/BreakdownReasonCodes";
+import ItemBrand from "../pages/masterData/ItemBrand";
+import ItemsMasterList from "../pages/masterData/ItemsMasterList";
+import ItemsMasterForm from "../pages/masterData/ItemsMasterForm";
 import AddAssetForm from "../components/assets/AddAssetForm";
 import AddAssetType from "../components/AddAssetType";
 import AssetType from "../pages/AssetType";
@@ -136,7 +139,7 @@ import OutOfStockReport from "../pages/reports/OutOfStockReport";
 import PurchaseRequirementReport from "../pages/reports/PurchaseRequirementReport";
 import WorkforceReport from "../pages/reports/WorkforceReport";
 import ProductionAvailabilityReport from "../pages/reports/ProductionAvailabilityReport";
-import ProductionDashboard from "../pages/production/ProductionDashboard";
+import ProductionDashboardGate from "../pages/production/ProductionDashboardGate";
 import ProductionLines from "../pages/production/ProductionLines";
 import MachineAvailability from "../pages/production/MachineAvailability";
 import ProductionDataEntry from "../pages/production/ProductionDataEntry";
@@ -809,9 +812,7 @@ export default function AppRoutes() {
           path="/production/dashboard"
           element={
             <ProtectedRoute requiredAppId="PRODUCTIONDASHBOARD">
-              <MainLayout>
-                <ProductionDashboard />
-              </MainLayout>
+              <ProductionDashboardGate />
             </ProtectedRoute>
           }
         />
@@ -1439,6 +1440,32 @@ export default function AppRoutes() {
           <Route index element={<SparePartMasterList />} />
           <Route path="add" element={<SparePartMaster />} />
           <Route path="edit/:partNumber" element={<SparePartMaster />} />
+        </Route>
+
+        <Route
+          path="/master-data/item-brand"
+          element={
+            <ProtectedRoute requiredAppId="ITEMBRAND">
+              <MainLayout>
+                <ItemBrand />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/master-data/items-master"
+          element={
+            <ProtectedRoute requiredAppId="ITEMSMASTER">
+              <MainLayout>
+                <Outlet />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ItemsMasterList />} />
+          <Route path="add" element={<ItemsMasterForm />} />
+          <Route path="edit/:itemId" element={<ItemsMasterForm />} />
         </Route>
 
         <Route
