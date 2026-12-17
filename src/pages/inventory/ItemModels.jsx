@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Save, Pencil, Trash2 } from 'lucide-react';
 import ContentBox from '../../components/ContentBox';
@@ -19,7 +20,7 @@ const emptyForm = {
 const fieldClass =
   'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]';
 
-export default function ItemModels() {
+export default function ItemModels({ embedded = false }) {
   const { hasEditAccess } = useNavigation();
   const canEdit = hasEditAccess('ITEMMODELS');
 
@@ -36,12 +37,13 @@ export default function ItemModels() {
   const [saving, setSaving] = useState(false);
 
   const columns = [
-    { label: 'Model ID', name: 'item_model_id', visible: true },
     { label: 'Model Name', name: 'model_name', visible: true },
     { label: 'Brand', name: 'brand_name', visible: true },
     { label: 'Manufacturer', name: 'manufacturer_name', visible: true },
+    { label: 'Used by items', name: 'items_used_count', visible: true },
     { label: 'Description', name: 'description', visible: true },
     { label: 'Active', name: 'active', visible: true },
+    { label: 'Model ID', name: 'item_model_id', visible: false },
   ];
 
   const fetchMeta = async () => {
@@ -161,7 +163,7 @@ export default function ItemModels() {
     '—';
 
   return (
-    <div className="p-4">
+    <div className={embedded ? '' : 'p-4'}>
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="mx-4 w-full max-w-xl overflow-hidden rounded-lg bg-white shadow-xl">
@@ -325,11 +327,19 @@ export default function ItemModels() {
             <tr key={row.item_model_id} className="border-t hover:bg-gray-50">
               {cols.map((col) => (
                 <td key={col.name} className="border px-4 py-2 text-sm">
-                  {col.name === 'active'
-                    ? row.active === false
-                      ? 'No'
-                      : 'Yes'
-                    : (row[col.name] ?? '')}
+                  {col.name === 'active' ? (
+                    row.active === false ? 'No' : 'Yes'
+                  ) : col.name === 'items_used_count' ? (
+                    <Link
+                      to={`/inventory/items?model=${encodeURIComponent(row.item_model_id)}`}
+                      className="font-medium text-[#0E2F4B] hover:underline"
+                      title="View items using this model"
+                    >
+                      {row.items_used_count ?? 0}
+                    </Link>
+                  ) : (
+                    row[col.name] ?? ''
+                  )}
                 </td>
               ))}
               {showActions && (

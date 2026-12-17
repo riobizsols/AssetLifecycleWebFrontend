@@ -10,7 +10,7 @@ import { exportToExcel } from '../../utils/exportToExcel';
 
 const emptyForm = { manufacturer_name: '' };
 
-export default function ItemManufacturers() {
+export default function ItemManufacturers({ embedded = false }) {
   const { hasEditAccess } = useNavigation();
   const canEdit = hasEditAccess('ITEMMANUFACTURERS');
 
@@ -112,7 +112,7 @@ export default function ItemManufacturers() {
   }));
 
   return (
-    <div className="p-4">
+    <div className={embedded ? '' : 'p-4'}>
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="w-full max-w-lg rounded-lg bg-white shadow-xl mx-4">

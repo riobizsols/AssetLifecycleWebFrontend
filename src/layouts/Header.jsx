@@ -93,44 +93,40 @@ export default function Header() {
       title: "Edit Category",
       subtitle: "Inventory",
     },
-    "/inventory/item-brand": {
-      title: "Item Brand",
-      subtitle: "Inventory",
+    "/inventory/items": {
+      title: "Inventory",
+      subtitle: "",
     },
-    "/inventory/items-master": {
-      title: "Items Master",
-      subtitle: "Inventory",
-    },
-    "/inventory/items-master/add": {
+    "/inventory/items/add": {
       title: "Add Item",
       subtitle: "Inventory",
     },
-    "/inventory/items-master/edit": {
-      title: "Edit Item",
-      subtitle: "Inventory",
-    },
-    "/inventory/attributes": {
-      title: "Attributes",
-      subtitle: "Inventory",
-    },
-    "/inventory/item-attributes": {
-      title: "Item Attributes",
-      subtitle: "Inventory",
-    },
-    "/inventory/item-cat-map": {
-      title: "Item Category Map",
-      subtitle: "Inventory",
-    },
-    "/inventory/manufacturers": {
-      title: "Manufacturers",
-      subtitle: "Inventory",
-    },
-    "/inventory/item-models": {
-      title: "Item Models",
-      subtitle: "Inventory",
+    "/inventory/catalog": {
+      title: "Inventory",
+      subtitle: "",
     },
     "/inventory/suppliers": {
       title: "Suppliers",
+      subtitle: "Inventory",
+    },
+    "/inventory/item-brand": {
+      title: "Catalog",
+      subtitle: "Inventory",
+    },
+    "/inventory/items-master": {
+      title: "Items",
+      subtitle: "Inventory",
+    },
+    "/inventory/attributes": {
+      title: "Catalog",
+      subtitle: "Inventory",
+    },
+    "/inventory/manufacturers": {
+      title: "Catalog",
+      subtitle: "Inventory",
+    },
+    "/inventory/item-models": {
+      title: "Catalog",
       subtitle: "Inventory",
     },
     "/master-data/vendors/add": { title: t('vendors.addVendor'), subtitle: "" },

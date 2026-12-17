@@ -18,7 +18,7 @@ const formatDate = (value) => {
   return date.toLocaleDateString();
 };
 
-export default function InventoryCategory() {
+export default function InventoryCategory({ embedded = false, hideTabs = false }) {
   const navigate = useNavigate();
   const { hasEditAccess } = useNavigation();
   const canEdit = hasEditAccess('INVENTORYCATEGORY');
@@ -231,8 +231,8 @@ export default function InventoryCategory() {
   }));
 
   return (
-    <div className="p-4">
-      <InventoryCategoryTabs />
+    <div className={embedded ? '' : 'p-4'}>
+      {!hideTabs ? <InventoryCategoryTabs /> : null}
       <ContentBox
         filters={filters}
         onFilterChange={handleFilterChange}

@@ -101,7 +101,6 @@ import {
   FolderTree,
   Building2,
   Boxes,
-  Truck,
 } from "lucide-react";
 
 const normalizeNavAppId = (id) =>
@@ -162,12 +161,12 @@ const DEFAULT_NAV_GROUP_MEMBERS = {
   Inventory: [
     "INVENTORYCATEGORY",
     "ITEMBRAND",
-    "ITEMSMASTER",
-    "ATTRIBUTES",
-    "ITEMATTRIBUTES",
-    "ITEMCATMAP",
     "ITEMMANUFACTURERS",
     "ITEMMODELS",
+    "ATTRIBUTES",
+    "ITEMSMASTER",
+    "ITEMATTRIBUTES",
+    "ITEMCATMAP",
     "SUPPLIERS",
   ],
   Inspection: [
@@ -1097,17 +1096,67 @@ const CONSUMABLES_MENU_DEFS = [
   { app_id: "CONSUMABLESUSAGE", label: "Consumables Usage", seq: 3 },
 ];
 
+/** All inventory apps (kept in nav tree for RBAC / tab gating). */
 const INVENTORY_MENU_DEFS = [
-  { app_id: "INVENTORYCATEGORY", label: "Category", seq: 1 },
-  { app_id: "ITEMBRAND", label: "Item Brand", seq: 2 },
-  { app_id: "ITEMSMASTER", label: "Items Master", seq: 3 },
-  { app_id: "ATTRIBUTES", label: "Attributes", seq: 4 },
-  { app_id: "ITEMATTRIBUTES", label: "Item Attributes", seq: 5 },
-  { app_id: "ITEMCATMAP", label: "Item Category Map", seq: 6 },
-  { app_id: "ITEMMANUFACTURERS", label: "Manufacturers", seq: 7 },
-  { app_id: "ITEMMODELS", label: "Item Models", seq: 8 },
-  { app_id: "SUPPLIERS", label: "Suppliers", seq: 9 },
+  { app_id: "INVENTORYCATEGORY", label: "Catalog", seq: 1 },
+  { app_id: "ITEMSMASTER", label: "Items", seq: 2 },
+  { app_id: "SUPPLIERS", label: "Suppliers", seq: 3 },
+  { app_id: "ITEMBRAND", label: "Brands", seq: 4 },
+  { app_id: "ATTRIBUTES", label: "Attributes", seq: 5 },
+  { app_id: "ITEMATTRIBUTES", label: "Item Attributes", seq: 6 },
+  { app_id: "ITEMCATMAP", label: "Item Category Map", seq: 7 },
+  { app_id: "ITEMMANUFACTURERS", label: "Manufacturers", seq: 8 },
+  { app_id: "ITEMMODELS", label: "Item Models", seq: 9 },
 ];
+
+/** Only these appear as Inventory sidebar children. */
+const INVENTORY_HUB_APP_IDS = new Set(
+  ["INVENTORYCATEGORY", "ITEMSMASTER", "SUPPLIERS"].map(normalizeNavAppId),
+);
+
+const INVENTORY_CATALOG_APP_IDS = new Set(
+  [
+    "INVENTORYCATEGORY",
+    "ITEMBRAND",
+    "ITEMMANUFACTURERS",
+    "ITEMMODELS",
+    "ATTRIBUTES",
+  ].map(normalizeNavAppId),
+);
+
+/** Build the 3-hub Inventory submenu for display (RBAC apps remain in the tree). */
+function getInventoryHubChildrenForDisplay(children = []) {
+  const byApp = new Map(
+    (children || []).map((c) => [normalizeNavAppId(c.app_id), c]),
+  );
+  const hubs = [];
+
+  const catalogSeed =
+    byApp.get("INVENTORYCATEGORY") ||
+    [...INVENTORY_CATALOG_APP_IDS]
+      .map((id) => byApp.get(id))
+      .find(Boolean);
+  if (catalogSeed) {
+    hubs.push({
+      ...catalogSeed,
+      id: catalogSeed.id || "inventory-hub-catalog",
+      app_id: "INVENTORYCATEGORY",
+      label: "Catalog",
+    });
+  }
+
+  const items = byApp.get("ITEMSMASTER");
+  if (items) {
+    hubs.push({ ...items, label: "Items", app_id: "ITEMSMASTER" });
+  }
+
+  const suppliers = byApp.get("SUPPLIERS");
+  if (suppliers) {
+    hubs.push({ ...suppliers, label: "Suppliers", app_id: "SUPPLIERS" });
+  }
+
+  return hubs;
+}
 
 /**
  * Ensure a menu group + its screens appear for admin/master-data users
@@ -1288,14 +1337,15 @@ function moveInventoryItemMenusToGroup(items) {
   if (!collected.size) return result;
 
   const labelByApp = {
-    ITEMBRAND: "Item Brand",
-    ITEMSMASTER: "Items Master",
+    ITEMSMASTER: "Items",
+    INVENTORYCATEGORY: "Catalog",
+    SUPPLIERS: "Suppliers",
+    ITEMBRAND: "Brands",
     ATTRIBUTES: "Attributes",
     ITEMATTRIBUTES: "Item Attributes",
     ITEMCATMAP: "Item Category Map",
     ITEMMANUFACTURERS: "Manufacturers",
     ITEMMODELS: "Item Models",
-    SUPPLIERS: "Suppliers",
   };
   const orderedChildren = memberKeys
     .map((key) => collected.get(key))
@@ -2176,13 +2226,13 @@ const DatabaseSidebar = () => {
     SPAREPARTS: "/master-data/spare-parts",
     SPAREPARTSCONFIG: "/master-data/spare-parts-configuration",
     SPAREPARTMASTER: "/master-data/spare-part",
-    ITEMBRAND: "/inventory/item-brand",
-    ITEMSMASTER: "/inventory/items-master",
-    ATTRIBUTES: "/inventory/attributes",
-    ITEMATTRIBUTES: "/inventory/item-attributes",
-    ITEMCATMAP: "/inventory/item-cat-map",
-    ITEMMANUFACTURERS: "/inventory/manufacturers",
-    ITEMMODELS: "/inventory/item-models",
+    ITEMBRAND: "/inventory/catalog?tab=brands",
+    ITEMSMASTER: "/inventory/items",
+    ATTRIBUTES: "/inventory/catalog?tab=attributes",
+    ITEMATTRIBUTES: "/inventory/items",
+    ITEMCATMAP: "/inventory/items",
+    ITEMMANUFACTURERS: "/inventory/catalog?tab=manufacturers",
+    ITEMMODELS: "/inventory/catalog?tab=models",
     SUPPLIERS: "/inventory/suppliers",
     INSPECTIONCHECKLISTS: "/adminsettings/configuration/inspection-checklists",
     INSPECTIONFREQUENCY: "/adminsettings/configuration/inspection-frequency",
@@ -2253,7 +2303,7 @@ const DatabaseSidebar = () => {
     CONSUMABLESMASTER: "/consumables/master",
     CONSUMABLESINVENTORY: "/consumables/inventory",
     CONSUMABLESUSAGE: "/consumables/usage",
-    INVENTORYCATEGORY: "/inventory/category",
+    INVENTORYCATEGORY: "/inventory/catalog",
     PRODSERV: "/master-data/prod-serv",  //no required
     ROLES: "/master-data/uploads",
     USERS: "/master-data/user-roles",
@@ -2684,6 +2734,23 @@ const DatabaseSidebar = () => {
         "/master-data/asset-type-checklist-mapping",
       ];
     }
+    if (key === "ITEMSMASTER") {
+      return ["/inventory/items", "/inventory/items-master"];
+    }
+    if (key === "INVENTORYCATEGORY") {
+      return [
+        "/inventory/catalog",
+        "/inventory/category",
+        "/inventory/item-brand",
+        "/inventory/attributes",
+        "/inventory/manufacturers",
+        "/inventory/item-models",
+        "/inventory/sub-category",
+      ];
+    }
+    if (key === "SUPPLIERS") {
+      return ["/inventory/suppliers"];
+    }
     return null;
   };
 
@@ -2717,7 +2784,11 @@ const DatabaseSidebar = () => {
 
     const activeGroup = navigationForRender.find((item) => {
       if (!isNavGroup(item) || !item.children?.length) return false;
-      return item.children.some((child) => {
+      const kids =
+        canonicalGroupLabel(item.label) === "inventory"
+          ? getInventoryHubChildrenForDisplay(item.children)
+          : item.children;
+      return kids.some((child) => {
         const childPath = getPath(child.app_id, child.label);
         return isNavItemPathActive(child.app_id, childPath);
       });
@@ -2838,9 +2909,13 @@ const DatabaseSidebar = () => {
         item.label
       );
       const hasChildren = true;
+      const displayChildren =
+        canonicalGroupLabel(item.label) === "inventory"
+          ? getInventoryHubChildrenForDisplay(item.children)
+          : item.children;
       const isAnyChildActive =
         hasChildren &&
-        item.children.some((child) => {
+        displayChildren.some((child) => {
           const childPath = getPath(child.app_id, child.label);
           return isNavItemPathActive(child.app_id, childPath);
         });
@@ -2877,7 +2952,10 @@ const DatabaseSidebar = () => {
 
           {!collapsed && openDropdown === getNavItemKey(item) && hasChildren && (
             <ul className="ml-6 mt-1 space-y-1">
-              {item.children.map((child) => {
+              {(canonicalGroupLabel(item.label) === "inventory"
+                ? getInventoryHubChildrenForDisplay(item.children)
+                : item.children
+              ).map((child) => {
                 const isAdminSettingsOnlyChild = isAdminSettingsOnlyAppId(child.app_id, child.label);
                 const allowConfiguredAdminChild =
                   !isAdminSettingsMode &&

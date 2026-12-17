@@ -11,7 +11,7 @@ import { exportToExcel } from '../../utils/exportToExcel';
 const DATATYPE_OPTIONS = ['Int', 'Decimal', 'Text'];
 const emptyForm = { attribute_name: '', datatype: 'Text' };
 
-export default function Attributes() {
+export default function Attributes({ embedded = false }) {
   const { hasEditAccess } = useNavigation();
   const canEdit = hasEditAccess('ATTRIBUTES');
 
@@ -120,7 +120,7 @@ export default function Attributes() {
   }));
 
   return (
-    <div className="p-4">
+    <div className={embedded ? '' : 'p-4'}>
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="w-full max-w-lg rounded-lg bg-white shadow-xl mx-4">

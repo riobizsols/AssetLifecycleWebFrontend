@@ -105,7 +105,11 @@ function SelectWithCreate({
   );
 }
 
-export default function ItemsMasterForm() {
+export default function ItemsMasterForm({
+  embedded = false,
+  listPath = '/inventory/items',
+  onCreated = null,
+}) {
   const { itemId } = useParams();
   const isEdit = Boolean(itemId);
   const navigate = useNavigate();
@@ -185,12 +189,12 @@ export default function ItemsMasterForm() {
         });
       } catch (err) {
         toast.error(err.response?.data?.error || 'Failed to load item');
-        navigate('/inventory/items-master');
+        navigate(listPath);
       } finally {
         setLoading(false);
       }
     })();
-  }, [isEdit, itemId, navigate]);
+  }, [isEdit, itemId, navigate, listPath]);
 
   const openMini = (kind) => {
     setMiniForm({});
@@ -287,11 +291,19 @@ export default function ItemsMasterForm() {
       if (isEdit) {
         await API.put(`/items-master/${encodeURIComponent(itemId)}`, payload);
         toast.success('Item updated');
+        if (!embedded) navigate(listPath);
       } else {
-        await API.post('/items-master', payload);
+        const res = await API.post('/items-master', payload);
         toast.success('Item created');
+        const createdId = res.data?.data?.items_id;
+        if (createdId && typeof onCreated === 'function') {
+          onCreated(createdId);
+        } else if (createdId) {
+          navigate(`${listPath}/${encodeURIComponent(createdId)}?tab=basics`, { replace: true });
+        } else {
+          navigate(listPath);
+        }
       }
-      navigate('/inventory/items-master');
     } catch (err) {
       toast.error(err.response?.data?.error || 'Save failed');
     } finally {
@@ -307,198 +319,8 @@ export default function ItemsMasterForm() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
-      <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b-4 border-[#FFC107] bg-[#0E2F4B] px-5 py-4 text-white">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/inventory/items-master')}
-              className="rounded p-1 hover:bg-white/10"
-              title="Back"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <h1 className="text-lg font-semibold">
-              {isEdit ? 'Edit Item' : 'Create Item Master'}
-            </h1>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6 p-5 md:p-6">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Item Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
-                value={form.item_name}
-                onChange={(e) => setField('item_name', e.target.value)}
-                required
-                disabled={!canEdit}
-              />
-            </div>
-
-            <SelectWithCreate
-              label="Item Type"
-              value={form.item_tp_id}
-              onChange={(v) => setField('item_tp_id', v)}
-              options={types}
-              valueKey="item_tp_id"
-              labelFn={(o) => `${o.item_code}${o.description ? ` — ${o.description}` : ''}`}
-              onCreateNew={canEdit ? () => openMini('type') : null}
-              disabled={!canEdit}
-            />
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
-              <select
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
-                value={form.item_status || 'Active'}
-                onChange={(e) => setField('item_status', e.target.value)}
-                disabled={!canEdit}
-              >
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
-
-            <SelectWithCreate
-              label="Brand"
-              value={form.ibrand_id}
-              onChange={(v) => {
-                setField('ibrand_id', v);
-                setField('item_model_id', '');
-              }}
-              options={brands}
-              valueKey="ibrand_id"
-              labelFn={(o) => o.brand_name}
-              onCreateNew={canEdit ? () => openMini('brand') : null}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="Manufacturer"
-              value={form.item_man_id}
-              onChange={(v) => {
-                setField('item_man_id', v);
-                setField('item_model_id', '');
-              }}
-              options={manufacturers}
-              valueKey="item_man_id"
-              labelFn={(o) => o.manufacturer_name}
-              onCreateNew={canEdit ? () => openMini('manufacturer') : null}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="Model"
-              value={form.item_model_id}
-              onChange={(v) => setField('item_model_id', v)}
-              options={models}
-              valueKey="item_model_id"
-              labelFn={(o) => o.model_name || o.item_model_id}
-              onCreateNew={canEdit ? () => openMini('model') : null}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="UOM"
-              value={form.uom_id}
-              onChange={(v) => setField('uom_id', v)}
-              options={uomOptions}
-              valueKey="uom_id"
-              labelFn={(o) => o.uom_name}
-              onCreateNew={canEdit ? () => openMini('uom') : null}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="Base UOM"
-              value={form.base_uom_id}
-              onChange={(v) => setField('base_uom_id', v)}
-              options={uomOptions}
-              valueKey="uom_id"
-              labelFn={(o) => o.uom_name}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="Purchase UOM"
-              value={form.purchase_uom_id}
-              onChange={(v) => setField('purchase_uom_id', v)}
-              options={uomOptions}
-              valueKey="uom_id"
-              labelFn={(o) => o.uom_name}
-              disabled={!canEdit}
-            />
-
-            <SelectWithCreate
-              label="Stock UOM"
-              value={form.stock_uom_id}
-              onChange={(v) => setField('stock_uom_id', v)}
-              options={uomOptions}
-              valueKey="uom_id"
-              labelFn={(o) => o.uom_name}
-              disabled={!canEdit}
-            />
-
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm font-medium text-gray-700">Description</label>
-              <textarea
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
-                rows={3}
-                value={form.description || ''}
-                onChange={(e) => setField('description', e.target.value)}
-                disabled={!canEdit}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[
-              ['lot_control', 'Lot control'],
-              ['serial_control', 'Serial control'],
-              ['expiry_control', 'Expiry control'],
-              ['traceability', 'Traceability'],
-            ].map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  className="accent-[#0E2F4B]"
-                  checked={!!form[key]}
-                  onChange={(e) => setField(key, e.target.checked)}
-                  disabled={!canEdit}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-
-          {canEdit && (
-            <div className="flex justify-end gap-3 border-t pt-4">
-              <button
-                type="button"
-                onClick={() => navigate('/inventory/items-master')}
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-md bg-[#0E2F4B] px-4 py-2 text-sm font-medium text-white hover:bg-[#143d65] disabled:opacity-50"
-              >
-                <Save size={16} />
-                {saving ? 'Saving…' : 'Save Item'}
-              </button>
-            </div>
-          )}
-        </form>
-      </div>
-
+  const miniModals = (
+    <>
       <CreateMiniModal
         title="Create Brand"
         open={mini.kind === 'brand'}
@@ -598,6 +420,215 @@ export default function ItemsMasterForm() {
           Uses currently selected Brand / Manufacturer when available.
         </p>
       </CreateMiniModal>
+    </>
+  );
+
+  const formFields = (
+    <form onSubmit={handleSubmit} className={embedded ? 'space-y-6' : 'space-y-6 p-5 md:p-6'}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <label className="mb-1 block text-sm font-medium text-gray-700">
+            Item Name <span className="text-red-500">*</span>
+          </label>
+          <input
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
+            value={form.item_name}
+            onChange={(e) => setField('item_name', e.target.value)}
+            required
+            disabled={!canEdit}
+          />
+        </div>
+
+        <SelectWithCreate
+          label="Item Type"
+          value={form.item_tp_id}
+          onChange={(v) => setField('item_tp_id', v)}
+          options={types}
+          valueKey="item_tp_id"
+          labelFn={(o) => `${o.item_code}${o.description ? ` — ${o.description}` : ''}`}
+          onCreateNew={canEdit ? () => openMini('type') : null}
+          disabled={!canEdit}
+        />
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
+          <select
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
+            value={form.item_status || 'Active'}
+            onChange={(e) => setField('item_status', e.target.value)}
+            disabled={!canEdit}
+          >
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </div>
+
+        <SelectWithCreate
+          label="Brand"
+          value={form.ibrand_id}
+          onChange={(v) => {
+            setField('ibrand_id', v);
+            setField('item_model_id', '');
+          }}
+          options={brands}
+          valueKey="ibrand_id"
+          labelFn={(o) => o.brand_name}
+          onCreateNew={canEdit ? () => openMini('brand') : null}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="Manufacturer"
+          value={form.item_man_id}
+          onChange={(v) => {
+            setField('item_man_id', v);
+            setField('item_model_id', '');
+          }}
+          options={manufacturers}
+          valueKey="item_man_id"
+          labelFn={(o) => o.manufacturer_name}
+          onCreateNew={canEdit ? () => openMini('manufacturer') : null}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="Model"
+          value={form.item_model_id}
+          onChange={(v) => setField('item_model_id', v)}
+          options={models}
+          valueKey="item_model_id"
+          labelFn={(o) => o.model_name || o.item_model_id}
+          onCreateNew={canEdit ? () => openMini('model') : null}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="UOM"
+          value={form.uom_id}
+          onChange={(v) => setField('uom_id', v)}
+          options={uomOptions}
+          valueKey="uom_id"
+          labelFn={(o) => o.uom_name}
+          onCreateNew={canEdit ? () => openMini('uom') : null}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="Base UOM"
+          value={form.base_uom_id}
+          onChange={(v) => setField('base_uom_id', v)}
+          options={uomOptions}
+          valueKey="uom_id"
+          labelFn={(o) => o.uom_name}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="Purchase UOM"
+          value={form.purchase_uom_id}
+          onChange={(v) => setField('purchase_uom_id', v)}
+          options={uomOptions}
+          valueKey="uom_id"
+          labelFn={(o) => o.uom_name}
+          disabled={!canEdit}
+        />
+
+        <SelectWithCreate
+          label="Stock UOM"
+          value={form.stock_uom_id}
+          onChange={(v) => setField('stock_uom_id', v)}
+          options={uomOptions}
+          valueKey="uom_id"
+          labelFn={(o) => o.uom_name}
+          disabled={!canEdit}
+        />
+
+        <div className="md:col-span-2">
+          <label className="mb-1 block text-sm font-medium text-gray-700">Description</label>
+          <textarea
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E2F4B]"
+            rows={3}
+            value={form.description || ''}
+            onChange={(e) => setField('description', e.target.value)}
+            disabled={!canEdit}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ['lot_control', 'Lot control'],
+          ['serial_control', 'Serial control'],
+          ['expiry_control', 'Expiry control'],
+          ['traceability', 'Traceability'],
+        ].map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              className="accent-[#0E2F4B]"
+              checked={!!form[key]}
+              onChange={(e) => setField(key, e.target.checked)}
+              disabled={!canEdit}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+
+      {canEdit && (
+        <div className="flex justify-end gap-3 border-t pt-4">
+          {!embedded && (
+            <button
+              type="button"
+              onClick={() => navigate(listPath)}
+              className="rounded-md border border-gray-300 px-4 py-2 text-sm"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-md bg-[#0E2F4B] px-4 py-2 text-sm font-medium text-white hover:bg-[#143d65] disabled:opacity-50"
+          >
+            <Save size={16} />
+            {saving ? 'Saving…' : 'Save Item'}
+          </button>
+        </div>
+      )}
+    </form>
+  );
+
+  if (embedded) {
+    return (
+      <>
+        {formFields}
+        {miniModals}
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+      <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b-4 border-[#FFC107] bg-[#0E2F4B] px-5 py-4 text-white">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(listPath)}
+              className="rounded p-1 hover:bg-white/10"
+              title="Back"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <h1 className="text-lg font-semibold">
+              {isEdit ? 'Edit Item' : 'Create Item Master'}
+            </h1>
+          </div>
+        </div>
+        {formFields}
+      </div>
+      {miniModals}
     </div>
   );
 }

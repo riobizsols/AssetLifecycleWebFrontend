@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useParams } from "react-router-dom";
 import Login from "../pages/auth/Login";
 import SsoComplete from "../pages/auth/SsoComplete";
 import Dashboard from "../pages/Dashboard";
@@ -31,8 +31,6 @@ import UtilityConsumptionReport from "../pages/utility/UtilityConsumptionReport"
 import ConsumablesMaster from "../pages/consumables/ConsumablesMaster";
 import ConsumablesInventory from "../pages/consumables/ConsumablesInventory";
 import ConsumablesUsage from "../pages/consumables/ConsumablesUsage";
-import InventoryCategory from "../pages/inventory/InventoryCategory";
-import InventorySubCategory from "../pages/inventory/InventorySubCategory";
 import AddInventoryCategory from "../pages/inventory/AddInventoryCategory";
 import AddBranch from "../components/AddBranch";
 import DepartmentsAdmin from "../pages/masterData/DepartmentsAdmin";
@@ -50,15 +48,23 @@ import AddSparePartCategory from "../components/spareParts/AddSparePartCategory"
 import AddSparePartAssetTypeMapping from "../components/spareParts/AddSparePartAssetTypeMapping";
 import Properties from "../pages/masterData/Properties";
 import BreakdownReasonCodes from "../pages/masterData/BreakdownReasonCodes";
-import ItemBrand from "../pages/masterData/ItemBrand";
 import ItemsMasterList from "../pages/masterData/ItemsMasterList";
-import ItemsMasterForm from "../pages/masterData/ItemsMasterForm";
-import Attributes from "../pages/inventory/Attributes";
-import ItemAttributes from "../pages/inventory/ItemAttributes";
-import ItemCatMap from "../pages/inventory/ItemCatMap";
-import ItemManufacturers from "../pages/inventory/ItemManufacturers";
-import ItemModels from "../pages/inventory/ItemModels";
+import ItemWorkspace from "../pages/inventory/itemWorkspace/ItemWorkspace";
+import CatalogHub from "../pages/inventory/CatalogHub";
 import Suppliers from "../pages/inventory/Suppliers";
+
+const CATALOG_APP_IDS = [
+  "INVENTORYCATEGORY",
+  "ITEMBRAND",
+  "ITEMMANUFACTURERS",
+  "ITEMMODELS",
+  "ATTRIBUTES",
+];
+
+function RedirectToItemWorkspace() {
+  const { itemId } = useParams();
+  return <Navigate to={`/inventory/items/${encodeURIComponent(itemId)}`} replace />;
+}
 import AddAssetForm from "../components/assets/AddAssetForm";
 import AddAssetType from "../components/AddAssetType";
 import AssetType from "../pages/AssetType";
@@ -1366,16 +1372,42 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        {/* Inventory hubs */}
         <Route
-          path="/inventory/category"
+          path="/inventory/items"
           element={
-            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
+            <ProtectedRoute requiredAppId="ITEMSMASTER">
               <MainLayout>
-                <InventoryCategory />
+                <Outlet />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ItemsMasterList />} />
+          <Route path="add" element={<ItemWorkspace />} />
+          <Route path=":itemId" element={<ItemWorkspace />} />
+        </Route>
+        <Route
+          path="/inventory/catalog"
+          element={
+            <ProtectedRoute requiredAnyOfAppIds={CATALOG_APP_IDS}>
+              <MainLayout>
+                <CatalogHub />
               </MainLayout>
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/inventory/suppliers"
+          element={
+            <ProtectedRoute requiredAppId="SUPPLIERS">
+              <MainLayout>
+                <Suppliers />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        {/* Category create/edit (opened from Catalog) */}
         <Route
           path="/inventory/category/add"
           element={
@@ -1396,116 +1428,74 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        {/* Legacy inventory paths → hubs */}
         <Route
           path="/inventory/sub-category"
           element={
-            <ProtectedRoute requiredAppId="INVENTORYCATEGORY">
-              <MainLayout>
-                <InventorySubCategory />
-              </MainLayout>
-            </ProtectedRoute>
+            <Navigate
+              to="/inventory/catalog?tab=categories&sub=subcategory"
+              replace
+            />
+          }
+        />
+        <Route
+          path="/inventory/category"
+          element={
+            <Navigate to="/inventory/catalog?tab=categories&sub=category" replace />
           }
         />
         <Route
           path="/inventory/item-brand"
-          element={
-            <ProtectedRoute requiredAppId="ITEMBRAND">
-              <MainLayout>
-                <ItemBrand />
-              </MainLayout>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/inventory/catalog?tab=brands" replace />}
         />
-        <Route
-          path="/inventory/items-master"
-          element={
-            <ProtectedRoute requiredAppId="ITEMSMASTER">
-              <MainLayout>
-                <Outlet />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<ItemsMasterList />} />
-          <Route path="add" element={<ItemsMasterForm />} />
-          <Route path="edit/:itemId" element={<ItemsMasterForm />} />
-        </Route>
         <Route
           path="/inventory/attributes"
-          element={
-            <ProtectedRoute requiredAppId="ATTRIBUTES">
-              <MainLayout>
-                <Attributes />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/inventory/item-attributes"
-          element={
-            <ProtectedRoute requiredAppId="ITEMATTRIBUTES">
-              <MainLayout>
-                <ItemAttributes />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/inventory/item-cat-map"
-          element={
-            <ProtectedRoute requiredAppId="ITEMCATMAP">
-              <MainLayout>
-                <ItemCatMap />
-              </MainLayout>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/inventory/catalog?tab=attributes" replace />}
         />
         <Route
           path="/inventory/manufacturers"
-          element={
-            <ProtectedRoute requiredAppId="ITEMMANUFACTURERS">
-              <MainLayout>
-                <ItemManufacturers />
-              </MainLayout>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/inventory/catalog?tab=manufacturers" replace />}
         />
         <Route
           path="/inventory/item-models"
-          element={
-            <ProtectedRoute requiredAppId="ITEMMODELS">
-              <MainLayout>
-                <ItemModels />
-              </MainLayout>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/inventory/catalog?tab=models" replace />}
         />
         <Route
-          path="/inventory/suppliers"
-          element={
-            <ProtectedRoute requiredAppId="SUPPLIERS">
-              <MainLayout>
-                <Suppliers />
-              </MainLayout>
-            </ProtectedRoute>
-          }
+          path="/inventory/item-attributes"
+          element={<Navigate to="/inventory/items" replace />}
+        />
+        <Route
+          path="/inventory/item-cat-map"
+          element={<Navigate to="/inventory/items" replace />}
+        />
+        <Route
+          path="/inventory/items-master"
+          element={<Navigate to="/inventory/items" replace />}
+        />
+        <Route
+          path="/inventory/items-master/add"
+          element={<Navigate to="/inventory/items/add" replace />}
+        />
+        <Route
+          path="/inventory/items-master/edit/:itemId"
+          element={<RedirectToItemWorkspace />}
         />
         {/* Legacy master-data paths → Inventory */}
         <Route
           path="/master-data/item-brand"
-          element={<Navigate to="/inventory/item-brand" replace />}
+          element={<Navigate to="/inventory/catalog?tab=brands" replace />}
         />
         <Route
           path="/master-data/items-master"
-          element={<Navigate to="/inventory/items-master" replace />}
+          element={<Navigate to="/inventory/items" replace />}
         />
         <Route
           path="/master-data/items-master/add"
-          element={<Navigate to="/inventory/items-master/add" replace />}
+          element={<Navigate to="/inventory/items/add" replace />}
         />
         <Route
           path="/master-data/items-master/edit/:itemId"
-          element={<Navigate to="/inventory/items-master" replace />}
+          element={<RedirectToItemWorkspace />}
         />
         <Route
           path="/consumables/inventory"

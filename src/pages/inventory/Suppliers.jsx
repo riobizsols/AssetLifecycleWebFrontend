@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Save, Pencil, Trash2 } from 'lucide-react';
 import ContentBox from '../../components/ContentBox';
+import InventoryPage, {
+  InventoryPanel,
+  StatusPill,
+} from '../../components/inventory/InventoryPage';
+import InventoryTabs from '../../components/inventory/InventoryTabs';
 import API from '../../lib/axios';
 import { filterData } from '../../utils/filterData';
 import { applyListFilterChange } from '../../utils/listFilterState';
@@ -186,33 +192,32 @@ export default function Suppliers() {
   }));
 
   return (
-    <div className="p-4">
+    <InventoryPage
+      title="Suppliers"
+      subtitle="Maintain supplier profiles and the items they supply."
+      breadcrumbs={[{ label: 'Suppliers' }]}
+    >
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="mx-4 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
-            <div className="rounded-t-lg border-b-4 border-[#FFC107] bg-[#0E2F4B] px-6 py-4 text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E2F4B]/40 backdrop-blur-[2px]">
+          <div className="mx-4 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+            <div className="border-b-4 border-[#FFC107] bg-[#0E2F4B] px-6 py-4 text-white">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/60">
+                Supplier record
+              </p>
               <h2 className="text-lg font-semibold">
                 {editingId ? 'Edit Supplier' : 'Create Supplier'}
               </h2>
             </div>
-            <div className="flex gap-2 border-b border-gray-200 px-6 pt-3">
-              {[
-                { id: 'details', label: 'Details' },
-                { id: 'items', label: `Items (${(form.item_ids || []).length})` },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`rounded-t-md px-4 py-2 text-sm font-medium ${
-                    tab === t.id
-                      ? 'bg-white text-[#0E2F4B] border border-b-0 border-gray-200'
-                      : 'text-gray-600 hover:text-[#0E2F4B]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="border-b border-slate-100 bg-slate-50/80 px-6 pt-3">
+              <InventoryTabs
+                variant="secondary"
+                activeId={tab}
+                onChange={setTab}
+                tabs={[
+                  { id: 'details', label: 'Details' },
+                  { id: 'items', label: `Items (${(form.item_ids || []).length})` },
+                ]}
+              />
             </div>
             <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto p-6">
@@ -350,27 +355,39 @@ export default function Suppliers() {
                 ) : (
                   <div>
                     <p className="mb-3 text-sm text-gray-600">
-                      Select items supplied by this supplier (many-to-many map).
+                      Select items supplied by this supplier.{' '}
+                      <Link
+                        to="/inventory/items"
+                        className="font-medium text-[#0E2F4B] hover:underline"
+                      >
+                        Open Items hub
+                      </Link>
                     </p>
                     <div className="max-h-80 space-y-2 overflow-y-auto rounded-md border border-gray-200 p-3">
                       {!items.length ? (
-                        <p className="text-sm text-gray-500">No items in Items Master yet.</p>
+                        <p className="text-sm text-gray-500">No items yet. Create items first.</p>
                       ) : (
                         items.map((it) => (
-                          <label
+                          <div
                             key={it.items_id}
-                            className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-slate-50"
+                            className="flex items-center justify-between gap-3 rounded px-2 py-1.5 hover:bg-slate-50"
                           >
-                            <input
-                              type="checkbox"
-                              checked={(form.item_ids || []).includes(it.items_id)}
-                              onChange={() => toggleItem(it.items_id)}
-                            />
-                            <span className="text-sm text-gray-800">
-                              {it.item_name}{' '}
-                              <span className="text-gray-400">({it.items_id})</span>
-                            </span>
-                          </label>
+                            <label className="flex cursor-pointer items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={(form.item_ids || []).includes(it.items_id)}
+                                onChange={() => toggleItem(it.items_id)}
+                              />
+                              <span className="text-sm text-gray-800">{it.item_name}</span>
+                            </label>
+                            <Link
+                              to={`/inventory/items/${encodeURIComponent(it.items_id)}?tab=suppliers`}
+                              className="text-xs font-medium text-[#0E2F4B] hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Open
+                            </Link>
+                          </div>
                         ))
                       )}
                     </div>
@@ -399,6 +416,8 @@ export default function Suppliers() {
         </div>
       )}
 
+      <InventoryPanel flush>
+      <div className="p-3 md:p-4">
       <ContentBox
         filters={filters}
         onFilterChange={(name, value) =>
@@ -439,11 +458,11 @@ export default function Suppliers() {
             <tr key={row.supplier_id} className="border-t hover:bg-gray-50">
               {cols.map((col) => (
                 <td key={col.name} className="border px-4 py-2 text-sm">
-                  {col.name === 'active'
-                    ? row.active === false
-                      ? 'No'
-                      : 'Yes'
-                    : (row[col.name] ?? '')}
+                  {col.name === 'active' ? (
+                    <StatusPill active={row.active !== false} />
+                  ) : (
+                    row[col.name] ?? ''
+                  )}
                 </td>
               ))}
               {showActions && (
@@ -472,6 +491,8 @@ export default function Suppliers() {
           ));
         }}
       </ContentBox>
-    </div>
+      </div>
+      </InventoryPanel>
+    </InventoryPage>
   );
 }
