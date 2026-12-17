@@ -87,7 +87,7 @@ export default function ItemsMasterList() {
         onFilterChange={(name, value) =>
           setFilterValues((prev) => applyListFilterChange(prev, name, value))
         }
-        onAdd={canEdit ? () => navigate('/master-data/items-master/add') : undefined}
+        onAdd={canEdit ? () => navigate('/inventory/items-master/add') : undefined}
         onDownload={handleDownload}
         data={rows}
         selectedRows={selectedRows}
@@ -133,7 +133,7 @@ export default function ItemsMasterList() {
                       className="rounded p-1 text-[#0E2F4B] hover:bg-slate-100"
                       title="Edit"
                       onClick={() =>
-                        navigate(`/master-data/items-master/edit/${encodeURIComponent(row.items_id)}`)
+                        navigate(`/inventory/items-master/edit/${encodeURIComponent(row.items_id)}`)
                       }
                     >
                       <Pencil size={16} />

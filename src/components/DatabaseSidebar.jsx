@@ -96,6 +96,12 @@ import {
   FileCheck,
   Cpu,
   Factory,
+  ListTree,
+  SlidersHorizontal,
+  FolderTree,
+  Building2,
+  Boxes,
+  Truck,
 } from "lucide-react";
 
 const normalizeNavAppId = (id) =>
@@ -153,7 +159,17 @@ const DEFAULT_NAV_GROUP_MEMBERS = {
   Scrap: ["SCRAPASSETS", "SCRAPMAINTENANCEAPPROVAL", "SCRAPSALES"],
   Utilities: ["UTILITYMASTER", "UTILITYATMAPPING", "UTILITYCONSUMPTION"],
   Consumables: ["CONSUMABLESMASTER", "CONSUMABLESINVENTORY", "CONSUMABLESUSAGE"],
-  Inventory: ["INVENTORYCATEGORY"],
+  Inventory: [
+    "INVENTORYCATEGORY",
+    "ITEMBRAND",
+    "ITEMSMASTER",
+    "ATTRIBUTES",
+    "ITEMATTRIBUTES",
+    "ITEMCATMAP",
+    "ITEMMANUFACTURERS",
+    "ITEMMODELS",
+    "SUPPLIERS",
+  ],
   Inspection: [
     "INSPECTIONAPPROVAL",
     "INSPECTIONVIEW",
@@ -176,8 +192,6 @@ const DEFAULT_NAV_GROUP_MEMBERS = {
     "VENDORS",
     "SPAREPARTSCONFIG",
     "SPAREPARTMASTER",
-    "ITEMBRAND",
-    "ITEMSMASTER",
     "MAINTENANCESCHEDULE",
   ],
   Reports: [
@@ -1085,6 +1099,14 @@ const CONSUMABLES_MENU_DEFS = [
 
 const INVENTORY_MENU_DEFS = [
   { app_id: "INVENTORYCATEGORY", label: "Category", seq: 1 },
+  { app_id: "ITEMBRAND", label: "Item Brand", seq: 2 },
+  { app_id: "ITEMSMASTER", label: "Items Master", seq: 3 },
+  { app_id: "ATTRIBUTES", label: "Attributes", seq: 4 },
+  { app_id: "ITEMATTRIBUTES", label: "Item Attributes", seq: 5 },
+  { app_id: "ITEMCATMAP", label: "Item Category Map", seq: 6 },
+  { app_id: "ITEMMANUFACTURERS", label: "Manufacturers", seq: 7 },
+  { app_id: "ITEMMODELS", label: "Item Models", seq: 8 },
+  { app_id: "SUPPLIERS", label: "Suppliers", seq: 9 },
 ];
 
 /**
@@ -1216,6 +1238,117 @@ function ensureInventoryMenus(items) {
   });
 }
 
+/** Keep Item Brand / Items Master under Inventory (not Master Data). */
+function moveInventoryItemMenusToGroup(items) {
+  if (!items?.length) return items;
+
+  const memberKeys = [
+    "ITEMBRAND",
+    "ITEMSMASTER",
+    "ATTRIBUTES",
+    "ITEMATTRIBUTES",
+    "ITEMCATMAP",
+    "ITEMMANUFACTURERS",
+    "ITEMMODELS",
+    "SUPPLIERS",
+  ].map(normalizeNavAppId);
+  const collected = new Map();
+
+  const stripMembers = (nodes) =>
+    (nodes || [])
+      .map((item) => {
+        if (isNavGroup(item)) {
+          const children = stripMembers(item.children);
+          for (const child of children || []) {
+            const key = normalizeNavAppId(child.app_id);
+            if (memberKeys.includes(key) && !collected.has(key)) {
+              collected.set(key, { ...child, is_group: false, children: undefined });
+            }
+          }
+          return {
+            ...item,
+            children: (children || []).filter(
+              (child) => !memberKeys.includes(normalizeNavAppId(child.app_id)),
+            ),
+          };
+        }
+
+        const key = normalizeNavAppId(item.app_id);
+        if (memberKeys.includes(key)) {
+          if (!collected.has(key)) {
+            collected.set(key, { ...item, is_group: false, children: undefined });
+          }
+          return null;
+        }
+        return item;
+      })
+      .filter(Boolean);
+
+  let result = stripMembers(items);
+  if (!collected.size) return result;
+
+  const labelByApp = {
+    ITEMBRAND: "Item Brand",
+    ITEMSMASTER: "Items Master",
+    ATTRIBUTES: "Attributes",
+    ITEMATTRIBUTES: "Item Attributes",
+    ITEMCATMAP: "Item Category Map",
+    ITEMMANUFACTURERS: "Manufacturers",
+    ITEMMODELS: "Item Models",
+    SUPPLIERS: "Suppliers",
+  };
+  const orderedChildren = memberKeys
+    .map((key) => collected.get(key))
+    .filter(Boolean)
+    .map((item) => ({
+      ...item,
+      label: labelByApp[normalizeNavAppId(item.app_id)] || item.label,
+    }));
+
+  const existing = findNavGroupByLabel(result, "Inventory");
+  if (existing) {
+    const existingKeys = new Set(
+      (existing.children || []).map((c) => normalizeNavAppId(c.app_id)),
+    );
+    const mergedChildren = [
+      ...(existing.children || []),
+      ...orderedChildren.filter(
+        (c) => !existingKeys.has(normalizeNavAppId(c.app_id)),
+      ),
+    ];
+    const inventoryOrder = INVENTORY_MENU_DEFS.map((d) =>
+      normalizeNavAppId(d.app_id),
+    );
+    mergedChildren.sort((a, b) => {
+      const rankA = inventoryOrder.indexOf(normalizeNavAppId(a.app_id));
+      const rankB = inventoryOrder.indexOf(normalizeNavAppId(b.app_id));
+      return (rankA >= 0 ? rankA : 1000) - (rankB >= 0 ? rankB : 1000);
+    });
+
+    return result.map((item) => {
+      if (
+        !isNavGroup(item) ||
+        canonicalGroupLabel(item.label) !== "inventory"
+      ) {
+        return item;
+      }
+      return { ...item, label: "Inventory", children: mergedChildren };
+    });
+  }
+
+  return [
+    ...result,
+    {
+      id: "ensure-inventory-items",
+      label: "Inventory",
+      is_group: true,
+      seq: 15,
+      access_level: orderedChildren[0]?.access_level || "A",
+      children: orderedChildren,
+    },
+  ];
+}
+
 function ensureDomainNavGroups(items) {
   const flat = flattenNavItems(items);
   let result = [...items];
@@ -1303,6 +1436,7 @@ const SIDEBAR_LABEL_ORDER = [
   "inspection",
   "utilities",
   "consumables",
+  "inventory",
   "reports",
   "land availability report",
   "scrap",
@@ -1349,6 +1483,7 @@ function finalizeSidebarNavigation(items) {
   tree = ensureUtilityReportMenu(tree);
   tree = ensureConsumablesMenus(tree);
   tree = ensureInventoryMenus(tree);
+  tree = moveInventoryItemMenusToGroup(tree);
   tree = ensureDomainNavGroups(tree);
   tree = sortMasterDataNavOrder(tree);
   tree = sortScrapNavOrder(tree);
@@ -2041,8 +2176,14 @@ const DatabaseSidebar = () => {
     SPAREPARTS: "/master-data/spare-parts",
     SPAREPARTSCONFIG: "/master-data/spare-parts-configuration",
     SPAREPARTMASTER: "/master-data/spare-part",
-    ITEMBRAND: "/master-data/item-brand",
-    ITEMSMASTER: "/master-data/items-master",
+    ITEMBRAND: "/inventory/item-brand",
+    ITEMSMASTER: "/inventory/items-master",
+    ATTRIBUTES: "/inventory/attributes",
+    ITEMATTRIBUTES: "/inventory/item-attributes",
+    ITEMCATMAP: "/inventory/item-cat-map",
+    ITEMMANUFACTURERS: "/inventory/manufacturers",
+    ITEMMODELS: "/inventory/item-models",
+    SUPPLIERS: "/inventory/suppliers",
     INSPECTIONCHECKLISTS: "/adminsettings/configuration/inspection-checklists",
     INSPECTIONFREQUENCY: "/adminsettings/configuration/inspection-frequency",
     ASSETTYPECHECKLISTMAPPING: "/adminsettings/configuration/asset-type-checklist-mapping",
@@ -2318,6 +2459,12 @@ const DatabaseSidebar = () => {
       SPAREPARTMASTER: Package,
       ITEMBRAND: Tag,
       ITEMSMASTER: Package,
+      ATTRIBUTES: ListTree,
+      ITEMATTRIBUTES: SlidersHorizontal,
+      ITEMCATMAP: FolderTree,
+      ITEMMANUFACTURERS: Building2,
+      ITEMMODELS: Boxes,
+      SUPPLIERS: Truck,
       INSPECTIONCHECKLISTS: ClipboardList,
       PRODSERV: Briefcase,
       ROLES: Shield,

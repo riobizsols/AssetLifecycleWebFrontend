@@ -53,6 +53,12 @@ import BreakdownReasonCodes from "../pages/masterData/BreakdownReasonCodes";
 import ItemBrand from "../pages/masterData/ItemBrand";
 import ItemsMasterList from "../pages/masterData/ItemsMasterList";
 import ItemsMasterForm from "../pages/masterData/ItemsMasterForm";
+import Attributes from "../pages/inventory/Attributes";
+import ItemAttributes from "../pages/inventory/ItemAttributes";
+import ItemCatMap from "../pages/inventory/ItemCatMap";
+import ItemManufacturers from "../pages/inventory/ItemManufacturers";
+import ItemModels from "../pages/inventory/ItemModels";
+import Suppliers from "../pages/inventory/Suppliers";
 import AddAssetForm from "../components/assets/AddAssetForm";
 import AddAssetType from "../components/AddAssetType";
 import AssetType from "../pages/AssetType";
@@ -1401,6 +1407,107 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="/inventory/item-brand"
+          element={
+            <ProtectedRoute requiredAppId="ITEMBRAND">
+              <MainLayout>
+                <ItemBrand />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/items-master"
+          element={
+            <ProtectedRoute requiredAppId="ITEMSMASTER">
+              <MainLayout>
+                <Outlet />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ItemsMasterList />} />
+          <Route path="add" element={<ItemsMasterForm />} />
+          <Route path="edit/:itemId" element={<ItemsMasterForm />} />
+        </Route>
+        <Route
+          path="/inventory/attributes"
+          element={
+            <ProtectedRoute requiredAppId="ATTRIBUTES">
+              <MainLayout>
+                <Attributes />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/item-attributes"
+          element={
+            <ProtectedRoute requiredAppId="ITEMATTRIBUTES">
+              <MainLayout>
+                <ItemAttributes />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/item-cat-map"
+          element={
+            <ProtectedRoute requiredAppId="ITEMCATMAP">
+              <MainLayout>
+                <ItemCatMap />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/manufacturers"
+          element={
+            <ProtectedRoute requiredAppId="ITEMMANUFACTURERS">
+              <MainLayout>
+                <ItemManufacturers />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/item-models"
+          element={
+            <ProtectedRoute requiredAppId="ITEMMODELS">
+              <MainLayout>
+                <ItemModels />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/suppliers"
+          element={
+            <ProtectedRoute requiredAppId="SUPPLIERS">
+              <MainLayout>
+                <Suppliers />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        {/* Legacy master-data paths → Inventory */}
+        <Route
+          path="/master-data/item-brand"
+          element={<Navigate to="/inventory/item-brand" replace />}
+        />
+        <Route
+          path="/master-data/items-master"
+          element={<Navigate to="/inventory/items-master" replace />}
+        />
+        <Route
+          path="/master-data/items-master/add"
+          element={<Navigate to="/inventory/items-master/add" replace />}
+        />
+        <Route
+          path="/master-data/items-master/edit/:itemId"
+          element={<Navigate to="/inventory/items-master" replace />}
+        />
+        <Route
           path="/consumables/inventory"
           element={
             <ProtectedRoute requiredAppId="CONSUMABLESINVENTORY">
@@ -1483,32 +1590,6 @@ export default function AppRoutes() {
           <Route index element={<SparePartMasterList />} />
           <Route path="add" element={<SparePartMaster />} />
           <Route path="edit/:partNumber" element={<SparePartMaster />} />
-        </Route>
-
-        <Route
-          path="/master-data/item-brand"
-          element={
-            <ProtectedRoute requiredAppId="ITEMBRAND">
-              <MainLayout>
-                <ItemBrand />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/master-data/items-master"
-          element={
-            <ProtectedRoute requiredAppId="ITEMSMASTER">
-              <MainLayout>
-                <Outlet />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<ItemsMasterList />} />
-          <Route path="add" element={<ItemsMasterForm />} />
-          <Route path="edit/:itemId" element={<ItemsMasterForm />} />
         </Route>
 
         <Route

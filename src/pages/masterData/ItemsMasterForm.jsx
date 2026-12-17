@@ -185,7 +185,7 @@ export default function ItemsMasterForm() {
         });
       } catch (err) {
         toast.error(err.response?.data?.error || 'Failed to load item');
-        navigate('/master-data/items-master');
+        navigate('/inventory/items-master');
       } finally {
         setLoading(false);
       }
@@ -291,7 +291,7 @@ export default function ItemsMasterForm() {
         await API.post('/items-master', payload);
         toast.success('Item created');
       }
-      navigate('/master-data/items-master');
+      navigate('/inventory/items-master');
     } catch (err) {
       toast.error(err.response?.data?.error || 'Save failed');
     } finally {
@@ -314,7 +314,7 @@ export default function ItemsMasterForm() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/master-data/items-master')}
+              onClick={() => navigate('/inventory/items-master')}
               className="rounded p-1 hover:bg-white/10"
               title="Back"
             >
@@ -481,7 +481,7 @@ export default function ItemsMasterForm() {
             <div className="flex justify-end gap-3 border-t pt-4">
               <button
                 type="button"
-                onClick={() => navigate('/master-data/items-master')}
+                onClick={() => navigate('/inventory/items-master')}
                 className="rounded-md border border-gray-300 px-4 py-2 text-sm"
               >
                 Cancel

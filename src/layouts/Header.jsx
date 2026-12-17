@@ -93,6 +93,46 @@ export default function Header() {
       title: "Edit Category",
       subtitle: "Inventory",
     },
+    "/inventory/item-brand": {
+      title: "Item Brand",
+      subtitle: "Inventory",
+    },
+    "/inventory/items-master": {
+      title: "Items Master",
+      subtitle: "Inventory",
+    },
+    "/inventory/items-master/add": {
+      title: "Add Item",
+      subtitle: "Inventory",
+    },
+    "/inventory/items-master/edit": {
+      title: "Edit Item",
+      subtitle: "Inventory",
+    },
+    "/inventory/attributes": {
+      title: "Attributes",
+      subtitle: "Inventory",
+    },
+    "/inventory/item-attributes": {
+      title: "Item Attributes",
+      subtitle: "Inventory",
+    },
+    "/inventory/item-cat-map": {
+      title: "Item Category Map",
+      subtitle: "Inventory",
+    },
+    "/inventory/manufacturers": {
+      title: "Manufacturers",
+      subtitle: "Inventory",
+    },
+    "/inventory/item-models": {
+      title: "Item Models",
+      subtitle: "Inventory",
+    },
+    "/inventory/suppliers": {
+      title: "Suppliers",
+      subtitle: "Inventory",
+    },
     "/master-data/vendors/add": { title: t('vendors.addVendor'), subtitle: "" },
     "/master-data/prod-serv": { title: t('masterDataTitles.prodServ'), subtitle: "" },
     "/master-data/spare-parts": { title: t('navigation.sparePartLot'), subtitle: "" },
