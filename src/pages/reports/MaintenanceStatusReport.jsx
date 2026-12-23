@@ -75,9 +75,12 @@ export default function MaintenanceStatusReport() {
         const data = await maintenanceStatusReportService.getOptions();
         if (cancelled) return;
         const facility = data.facility_types || [];
+        const all = data.asset_types || [];
         setFacilityTypes(facility);
-        setAllTypes(data.asset_types || []);
-        setSelectedAssetTypes(facility.map((t) => t.asset_type_id));
+        setAllTypes(all);
+        // Default: check every option shown in the Asset types dropdown
+        const source = all.length ? all : facility;
+        setSelectedAssetTypes(source.map((t) => t.asset_type_id));
       } catch (err) {
         toast.error(err?.response?.data?.error || 'Failed to load asset types');
       } finally {

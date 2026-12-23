@@ -20,8 +20,16 @@ import {
   WifiOff,
   BarChart3,
   LineChart,
+  Maximize2,
+  ExternalLink,
 } from 'lucide-react';
 import { productionService } from '../../services/productionService';
+
+const FULLSCREEN_PATH = '/production/dashboard?fullscreen=1';
+
+function openFullscreenTab() {
+  window.open(FULLSCREEN_PATH, '_blank', 'noopener,noreferrer');
+}
 
 function SectionHeader({ icon: Icon, title, subtitle, action }) {
   return (
@@ -189,7 +197,7 @@ function todayISO() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export default function ProductionDashboard() {
+export default function ProductionDashboard({ fullscreen = false }) {
   const [data, setData] = useState(null);
   const [lines, setLines] = useState([]);
   const [shifts, setShifts] = useState([]);
@@ -212,8 +220,8 @@ export default function ProductionDashboard() {
     }
   }, [shiftId]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const dash = await productionService.getDashboard({
         line_id: lineId || undefined,
@@ -222,9 +230,11 @@ export default function ProductionDashboard() {
       });
       setData(dash);
     } catch (e) {
-      toast.error(e.response?.data?.error || e.message || 'Dashboard failed');
+      if (!silent) {
+        toast.error(e.response?.data?.error || e.message || 'Dashboard failed');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [lineId, shiftId, date]);
 
@@ -232,10 +242,38 @@ export default function ProductionDashboard() {
     loadMeta();
   }, [loadMeta]);
 
+  // CBM alerts (asset turns red) land in tblCbm as soon as OPC exceeds a rule.
+  // Poll silently so the dashboard flips to Alert without a manual page refresh.
   useEffect(() => {
     load();
-    const t = setInterval(load, 60000);
-    return () => clearInterval(t);
+    const POLL_MS = 10000;
+    let timer = null;
+
+    const startPolling = () => {
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        load({ silent: true });
+      }, POLL_MS);
+    };
+
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        load({ silent: true });
+        startPolling();
+      }
+    };
+
+    startPolling();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [load]);
 
   const summary = data?.summary || {};
@@ -243,8 +281,16 @@ export default function ProductionDashboard() {
   const opcOn = !!data?.opc_connected;
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-slate-50 to-slate-100/80">
-      <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
+    <div
+      className={`bg-gradient-to-b from-slate-50 to-slate-100/80 ${
+        fullscreen ? 'min-h-screen' : 'min-h-full'
+      }`}
+    >
+      <div
+        className={`mx-auto space-y-5 p-4 md:p-6 ${
+          fullscreen ? 'max-w-none w-full px-4 md:px-8 lg:px-10' : 'max-w-7xl'
+        }`}
+      >
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3 min-w-0">
@@ -262,6 +308,12 @@ export default function ProductionDashboard() {
                   {opcOn ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
                   {opcOn ? 'OPC Connected' : 'OPC Idle'}
                 </span>
+                {fullscreen ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0E2F4B]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0E2F4B]">
+                    <Maximize2 className="h-3 w-3" />
+                    Full screen
+                  </span>
+                ) : null}
               </div>
               <p className="mt-0.5 truncate text-sm text-slate-500">
                 Live line monitoring · Matrikon / OPC · OEE &amp; KPI
@@ -302,13 +354,24 @@ export default function ProductionDashboard() {
             />
             <button
               type="button"
-              onClick={load}
+              onClick={() => load()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               title="Refresh"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </button>
+            {!fullscreen ? (
+              <button
+                type="button"
+                onClick={openFullscreenTab}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E2F4B] px-2.5 py-1.5 text-sm font-medium text-white hover:bg-[#143d65]"
+                title="Open full-screen dashboard in a new tab (no menus)"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Open fullscreen
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -565,7 +628,7 @@ export default function ProductionDashboard() {
                 <SectionHeader
                   icon={LineChart}
                   title="Rolling 12h Availability"
-                  subtitle="Hourly availability trend from downtime overlap"
+                  subtitle="Hourly availability trend from downtime overlap (IST)"
                 />
                 <div className="px-5 pb-5 pt-3">
                   {(data?.oee_12h || []).length === 0 ? (
