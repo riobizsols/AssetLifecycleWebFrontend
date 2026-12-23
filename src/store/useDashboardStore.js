@@ -61,8 +61,10 @@ function selectDashboardAlerts(transformedAlerts) {
   const isInventory = (alert) =>
     alert.workflowType === 'STOCK_OUT_OF_STOCK' ||
     alert.workflowType === 'STOCK_NEEDS_PURCHASE' ||
+    alert.workflowType === 'STOCK_REORDER' ||
     alert.alertType === 'Out of stock' ||
-    alert.alertType === 'Needs purchase';
+    alert.alertType === 'Needs purchase' ||
+    alert.alertType === 'Restock — Fast mover';
 
   const isTax = (alert) => alert.workflowType === 'TAX';
   const taxAlerts = transformedAlerts.filter(isTax);
@@ -127,6 +129,8 @@ function transformNotifications(notifications) {
       alertType = 'Out of stock';
     } else if (notification.workflowType === 'STOCK_NEEDS_PURCHASE') {
       alertType = 'Needs purchase';
+    } else if (notification.workflowType === 'STOCK_REORDER') {
+      alertType = 'Restock — Fast mover';
     } else if (notification.isCbm || notification.source === 'cbm') {
       alertType = notification.maintenanceType || 'Condition Based Maintenance';
     } else if (notification.maintenanceType) {
@@ -157,7 +161,11 @@ function transformNotifications(notifications) {
       alertType === 'Spare Part Confirmed'
     ) {
       alertText = `${notification.assetTypeName || 'Asset'}`;
-    } else if (alertType === 'Out of stock' || alertType === 'Needs purchase') {
+    } else if (
+      alertType === 'Out of stock' ||
+      alertType === 'Needs purchase' ||
+      alertType === 'Restock — Fast mover'
+    ) {
       alertText = notification.body || `${notification.assetTypeName || notification.categoryName || 'Part'}`;
     } else if (String(notification.maintenanceType || '').toLowerCase().includes('subscription')) {
       alertText = `${notification.assetTypeName}`;
@@ -188,7 +196,8 @@ function transformNotifications(notifications) {
         notification.workflowType === 'SPARE_ISSUED' ||
         notification.workflowType === 'SPARE_CONFIRMED' ||
         notification.workflowType === 'STOCK_OUT_OF_STOCK' ||
-        notification.workflowType === 'STOCK_NEEDS_PURCHASE'
+        notification.workflowType === 'STOCK_NEEDS_PURCHASE' ||
+        notification.workflowType === 'STOCK_REORDER'
           ? false
           : notification.workflowType === 'CONSUMPTION_MISS'
             ? true

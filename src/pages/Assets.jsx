@@ -9,6 +9,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import API from "../lib/axios";
 import { toast } from "react-hot-toast";
 import UpdateAssetModal from "../components/assets/UpdateAssetModal";
+import AssetGlanceModal from "../components/assets/AssetGlanceModal";
 import DeleteConfirmModal from "../components/DeleteConfirmModal";
 import useAuditLog from "../hooks/useAuditLog";
 import { ASSETS_APP_ID } from "../constants/assetsAuditEvents";
@@ -99,6 +100,7 @@ const Assets = () => {
   });
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState(null);
+  const [glanceAssetId, setGlanceAssetId] = useState(null);
   const [downloadingProperties, setDownloadingProperties] = useState(false);
   const { recordActionByNameWithFetch } = useAuditLog(ASSETS_APP_ID);
 
@@ -110,6 +112,7 @@ const Assets = () => {
     { label: t('assets.serialNumber'), name: "serial_number", visible: true },
     { label: t('assets.assetName'), name: "description", visible: true },
     { label: t('assets.currentStatus'), name: "current_status", visible: true },
+    { label: "Health", name: "health_score", visible: true },
     { label: t('assets.purchaseCost'), name: "purchased_cost", visible: true },
     { label: t('assets.purchaseDate'), name: "purchased_on", visible: true },
     { label: t('assets.purchaseBy'), name: "purchased_by", visible: true },
@@ -264,6 +267,15 @@ const Assets = () => {
   useCacheInvalidation(['assets:', 'dashboard:'], () => refreshAssets());
 
   useEffect(() => {
+    const glanceId = searchParams.get("glanceAssetId");
+    if (glanceId) {
+      setGlanceAssetId(glanceId);
+      return;
+    }
+    setGlanceAssetId(null);
+  }, [searchParams]);
+
+  useEffect(() => {
     const editAssetId = searchParams.get("editAssetId");
     const notifyId = searchParams.get("notifyId");
     const warrantyAction = searchParams.get("warrantyAction");
@@ -277,6 +289,14 @@ const Assets = () => {
     });
     setUpdateModalOpen(true);
   }, [searchParams, data, updateModalOpen]);
+
+  const clearGlanceParam = useCallback(() => {
+    setGlanceAssetId(null);
+    if (!searchParams.get("glanceAssetId")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("glanceAssetId");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Prevent access to /assets/add for read-only users
   useEffect(() => {
@@ -688,6 +708,29 @@ const Assets = () => {
           }
 
           const renderAssetCell = (col, row) => {
+            if (col.name === "health_score") {
+              const score = row.health_score;
+              const band = String(row.health_band || '').toLowerCase();
+              if (score == null || Number.isNaN(Number(score))) return '—';
+              const tone =
+                band === 'good'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : band === 'fair'
+                    ? 'bg-amber-100 text-amber-900'
+                    : band === 'poor'
+                      ? 'bg-orange-100 text-orange-900'
+                      : band === 'critical'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-slate-100 text-slate-700';
+              return (
+                <span
+                  className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${tone}`}
+                  title={`Health ${Number(score).toFixed(1)} (${band || 'n/a'})`}
+                >
+                  {Number(score).toFixed(0)}
+                </span>
+              );
+            }
             if (col.name === "description") {
               const childAssets = data.filter((d) => d.parent_asset_id === row.asset_id);
               const nameDisplay = row.description || row.text || "";
@@ -781,6 +824,20 @@ const Assets = () => {
       )}
       </>
       )}
+
+      <AssetGlanceModal
+        isOpen={Boolean(glanceAssetId)}
+        assetId={glanceAssetId}
+        onClose={clearGlanceParam}
+        onOpenFull={() => {
+          const id = glanceAssetId;
+          clearGlanceParam();
+          if (!id) return;
+          const matched = data.find((row) => row.asset_id === id);
+          setSelectedAsset(matched || { asset_id: id });
+          setUpdateModalOpen(true);
+        }}
+      />
     </div>
   );
 };

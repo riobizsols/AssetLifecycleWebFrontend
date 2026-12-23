@@ -46,6 +46,10 @@ export default function Header() {
     "/maintenance-approval": { title: t('maintenance.approval'), subtitle: "" },
     "/report-breakdown": { title: t('navigation.reportBreakdown'), subtitle: "" },
     "/employee-report-breakdown": { title: t('navigation.employeeReportBreakdown'), subtitle: "" },
+    "/voice-assistant": {
+      title: "Voice Assistant",
+      subtitle: "Corrective maintenance & talk to asset",
+    },
     "/dashboard": { title: t('navigation.dashboard'), subtitle: "" },
     "/notifications": { title: t('allNotifications.title'), subtitle: "" },
     "/technician-certificates": { title: t('technicianCertificates.title'), subtitle: "" },

@@ -22,7 +22,8 @@ const isSpareAlert = (alert) =>
 
 const isStockAlert = (alert) =>
   alert?.workflowType === "STOCK_OUT_OF_STOCK" ||
-  alert?.workflowType === "STOCK_NEEDS_PURCHASE";
+  alert?.workflowType === "STOCK_NEEDS_PURCHASE" ||
+  alert?.workflowType === "STOCK_REORDER";
 
 const spareAlertTypeLabel = (alertType) => {
   if (alertType === "Spare Part Approval" || alertType === "Spare Part Requested") {
@@ -50,6 +51,7 @@ const badgeColors = {
   "Consumption Miss Alert": "bg-orange-100 text-orange-800",
   "Out of stock": "bg-rose-100 text-rose-800",
   "Needs purchase": "bg-amber-100 text-amber-800",
+  "Restock — Fast mover": "bg-orange-100 text-orange-800",
   Urgent: "bg-red-100 text-red-800",
 };
 
