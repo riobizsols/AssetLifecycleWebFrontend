@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { productionService } from '../../services/productionService';
 import { useNavigation } from '../../hooks/useNavigation';
-import OeeAiExplainPanel, { OeeAiButton } from '../../components/production/OeeAiExplain';
 
 const empty = { asset_id: '', break_start: '', break_end: '', reason: '' };
 
@@ -87,7 +86,6 @@ export default function MachineAvailability() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [assetSearch, setAssetSearch] = useState('');
-  const [explainReq, setExplainReq] = useState(null);
   const formPanelRef = useRef(null);
 
   const load = async () => {
@@ -261,23 +259,7 @@ export default function MachineAvailability() {
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Intervals</p>
-                  <OeeAiButton
-                    title="Explain downtime intervals"
-                    onClick={() =>
-                      setExplainReq({
-                        scope: 'downtime',
-                        metric: 'downtime_intervals',
-                        question: 'Explain the number of downtime intervals in this window.',
-                        asset_id: assetFilter || undefined,
-                        from: fromDate ? `${fromDate} 00:00:00` : undefined,
-                        to: toDate ? `${toDate} 23:59:59` : undefined,
-                        date: toDate || todayISO(),
-                      })
-                    }
-                  />
-                </div>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Intervals</p>
                 <p className="text-2xl font-semibold tabular-nums text-slate-900">{stats.intervals}</p>
               </div>
             </div>
@@ -288,23 +270,7 @@ export default function MachineAvailability() {
                 <Timer className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Total downtime</p>
-                  <OeeAiButton
-                    title="Explain total downtime"
-                    onClick={() =>
-                      setExplainReq({
-                        scope: 'downtime',
-                        metric: 'downtime',
-                        question: 'Explain total downtime minutes in this window.',
-                        asset_id: assetFilter || undefined,
-                        from: fromDate ? `${fromDate} 00:00:00` : undefined,
-                        to: toDate ? `${toDate} 23:59:59` : undefined,
-                        date: toDate || todayISO(),
-                      })
-                    }
-                  />
-                </div>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Total downtime</p>
                 <p className="text-2xl font-semibold tabular-nums text-slate-900">
                   {formatDuration(stats.downtimeMins)}
                 </p>
@@ -566,23 +532,7 @@ export default function MachineAvailability() {
                       className="px-4 py-3"
                       title="MTBF = operating time ÷ failures. Past days count in full; today only up to the current time."
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        MTBF
-                        <OeeAiButton
-                          title="Explain MTBF"
-                          className="bg-white/10 text-white ring-white/20 hover:bg-white hover:text-[#0E2F4B]"
-                          onClick={() =>
-                            setExplainReq({
-                              scope: 'downtime',
-                              metric: 'mtbf',
-                              asset_id: assetFilter || undefined,
-                              from: fromDate ? `${fromDate} 00:00:00` : undefined,
-                              to: toDate ? `${toDate} 23:59:59` : undefined,
-                              date: toDate || todayISO(),
-                            })
-                          }
-                        />
-                      </span>
+                      MTBF
                     </th>
                     {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
@@ -683,11 +633,6 @@ export default function MachineAvailability() {
           )}
         </div>
       </div>
-      <OeeAiExplainPanel
-        open={!!explainReq}
-        request={explainReq}
-        onClose={() => setExplainReq(null)}
-      />
     </div>
   );
 }
