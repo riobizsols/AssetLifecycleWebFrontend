@@ -77,10 +77,33 @@ const applyAdvancedConditions = (rows, conditions) => {
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'restock', label: 'Restock alerts' },
   { id: 'slow', label: 'Slow & Non-moving' },
+  { id: 'forecast', label: 'Demand forecast' },
   { id: 'consumption', label: 'Spare Consumption' },
   { id: 'hold', label: 'Hold duration' },
 ];
+
+const SeverityBadge = ({ value }) => {
+  const cls =
+    value === 'critical'
+      ? 'bg-rose-100 text-rose-800 border-rose-300'
+      : value === 'warn'
+        ? 'bg-amber-50 text-amber-800 border-amber-200'
+        : 'bg-slate-50 text-slate-700 border-slate-200';
+  return (
+    <span className={`inline-flex px-2 py-0.5 rounded border text-xs font-medium capitalize ${cls}`}>
+      {value || '—'}
+    </span>
+  );
+};
+
+const mapRestockRows = (rows) =>
+  (rows || []).map((r) => ({
+    ...r,
+    first_seen_on: fmtDate(r.first_seen_on),
+    last_seen_on: fmtDate(r.last_seen_on),
+  }));
 
 const DATE_PERIOD_OPTIONS = [
   { value: 'all', label: 'All dates' },
@@ -203,6 +226,35 @@ const FsnBadge = ({ value }) => {
     </span>
   );
 };
+
+const RiskBadge = ({ value }) => {
+  const cls =
+    value === 'Critical'
+      ? 'bg-rose-100 text-rose-800 border-rose-300'
+      : value === 'High'
+        ? 'bg-orange-50 text-orange-800 border-orange-200'
+        : value === 'Medium'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : value === 'Overstock'
+            ? 'bg-violet-50 text-violet-800 border-violet-200'
+            : value === 'Watch'
+              ? 'bg-sky-50 text-sky-800 border-sky-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  return (
+    <span className={`inline-flex px-2 py-0.5 rounded border text-xs font-medium ${cls}`}>
+      {value || '—'}
+    </span>
+  );
+};
+
+const mapForecastRows = (rows) =>
+  (rows || []).map((r) => ({
+    ...r,
+    last_consumption_date: fmtDate(r.last_consumption_date),
+    days_since_last_consumption:
+      r.days_since_last_consumption == null ? 'Never' : r.days_since_last_consumption,
+    days_of_cover: r.days_of_cover == null ? '—' : r.days_of_cover,
+  }));
 
 const StatCard = ({ icon: Icon, label, value, hint, onClick }) => (
   <button
@@ -437,10 +489,18 @@ export default function SparePartManagement() {
   const [hasViewed, setHasViewed] = useState(false);
   const [summary, setSummary] = useState(null);
   const [slowData, setSlowData] = useState({ rows: [], summary: null, thresholdDays: 180 });
+  const [forecastData, setForecastData] = useState({
+    rows: [],
+    summary: null,
+    thresholdDays: 180,
+  });
+  const [restockData, setRestockData] = useState({ rows: [], summary: null });
   const [consumption, setConsumption] = useState({ rows: [], summary: null });
   const [equipment, setEquipment] = useState({ rows: [], summary: null });
   const [holdData, setHoldData] = useState({ rows: [], summary: null });
   const [fsnFilter, setFsnFilter] = useState('all');
+  const [riskFilter, setRiskFilter] = useState('all');
+  const [severityFilter, setSeverityFilter] = useState('all');
   const [selectedPartCode, setSelectedPartCode] = useState(null);
   const [poNumber, setPoNumber] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -448,7 +508,11 @@ export default function SparePartManagement() {
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [cols, setCols] = useState([]);
 
-  const needsIdleFilter = reportType === 'slow' || reportType === 'overview';
+  const needsIdleFilter =
+    reportType === 'slow' ||
+    reportType === 'overview' ||
+    reportType === 'forecast' ||
+    reportType === 'restock';
   const needsDateFilter =
     reportType === 'consumption' ||
     reportType === 'hold' ||
@@ -485,22 +549,34 @@ export default function SparePartManagement() {
       if (poNumber.trim()) params.po_number = poNumber.trim();
       if (invoiceNumber.trim()) params.invoice_number = invoiceNumber.trim();
 
-      const [sumRes, slowRes, consRes, eqRes, holdRes] = await Promise.all([
-        API.get('/spare-parts/management/summary'),
-        API.get('/spare-parts/management/slow-non-moving', {
-          params: { threshold_days: thresholdDays, ...params },
-        }),
-        API.get('/spare-parts/management/consumption', { params }),
-        API.get('/spare-parts/management/equipment-wise', { params }),
-        API.get('/spare-parts/management/hold-duration', { params }),
-      ]);
+      const [sumRes, slowRes, forecastRes, restockRes, consRes, eqRes, holdRes] =
+        await Promise.all([
+          API.get('/spare-parts/management/summary'),
+          API.get('/spare-parts/management/slow-non-moving', {
+            params: { threshold_days: thresholdDays, ...params },
+          }),
+          API.get('/spare-parts/management/forecast', {
+            params: { threshold_days: thresholdDays, ...params },
+          }),
+          API.get('/spare-parts/management/restock-alerts', {
+            params: { threshold_days: thresholdDays, sync: true },
+          }),
+          API.get('/spare-parts/management/consumption', { params }),
+          API.get('/spare-parts/management/equipment-wise', { params }),
+          API.get('/spare-parts/management/hold-duration', { params }),
+        ]);
 
       const nextSlow = slowRes.data?.data || { rows: [], summary: null, thresholdDays };
+      const nextForecast =
+        forecastRes.data?.data || { rows: [], summary: null, thresholdDays };
+      const nextRestock = restockRes.data?.data || { rows: [], summary: null };
       const nextConsumption = consRes.data?.data || { rows: [], summary: null };
       const nextEquipment = eqRes.data?.data || { rows: [], summary: null };
       const nextHold = holdRes.data?.data || { rows: [], summary: null };
       setSummary(sumRes.data?.data || null);
       setSlowData(nextSlow);
+      setForecastData(nextForecast);
+      setRestockData(nextRestock);
       setConsumption(nextConsumption);
       setEquipment(nextEquipment);
       setHoldData(nextHold);
@@ -509,6 +585,8 @@ export default function SparePartManagement() {
       setSelectedPartCode(null);
       return {
         slow: mapSlowRows(nextSlow.rows),
+        forecast: mapForecastRows(nextForecast.rows),
+        restock: mapRestockRows(nextRestock.rows),
         consumption: mapConsumptionRows(nextConsumption.rows),
         equipment: mapEquipmentRows(nextEquipment.rows),
         hold: mapHoldRows(nextHold.rows),
@@ -536,6 +614,43 @@ export default function SparePartManagement() {
       { label: 'FSN class', name: 'fsn_class', visible: true },
       { label: 'Age bucket', name: 'age_bucket', visible: true },
       { label: 'Suggested action', name: 'suggested_action', visible: true },
+    ],
+    [],
+  );
+
+  const forecastColumns = useMemo(
+    () => [
+      { label: 'Part code', name: 'part_code', visible: true },
+      { label: 'Description', name: 'description', visible: true },
+      { label: 'FSN class', name: 'fsn_class', visible: true },
+      { label: 'On hand', name: 'on_hand', visible: true },
+      { label: 'Issued (window)', name: 'qty_issued_window', visible: true },
+      { label: 'Daily rate', name: 'daily_issue_rate', visible: true },
+      { label: 'Forecast 30d', name: 'forecast_30', visible: true },
+      { label: 'Forecast 60d', name: 'forecast_60', visible: true },
+      { label: 'Forecast 90d', name: 'forecast_90', visible: true },
+      { label: 'Days of cover', name: 'days_of_cover', visible: true },
+      { label: 'Stockout risk', name: 'stockout_risk', visible: true },
+      { label: 'Suggested reorder', name: 'suggested_reorder_qty', visible: true },
+      { label: 'Suggested action', name: 'suggested_action', visible: true },
+    ],
+    [],
+  );
+
+  const restockColumns = useMemo(
+    () => [
+      { label: 'Severity', name: 'severity', visible: true },
+      { label: 'Part code', name: 'part_code', visible: true },
+      { label: 'Description', name: 'description', visible: true },
+      { label: 'FSN', name: 'fsn_class', visible: true },
+      { label: 'On hand', name: 'on_hand', visible: true },
+      { label: 'Minimum', name: 'minimum_stock', visible: true },
+      { label: 'Reorder level', name: 're_order_level', visible: true },
+      { label: 'Suggest qty', name: 'suggested_qty', visible: true },
+      { label: 'Reason', name: 'reason', visible: true },
+      { label: 'Status', name: 'status', visible: true },
+      { label: 'Last seen', name: 'last_seen_on', visible: true },
+      { label: 'Action', name: 'ack_action', visible: true },
     ],
     [],
   );
@@ -598,6 +713,28 @@ export default function SparePartManagement() {
     return rows;
   }, [slowData.rows, fsnFilter]);
 
+  const forecastRows = useMemo(() => {
+    let rows = mapForecastRows(forecastData.rows);
+    if (fsnFilter !== 'all') {
+      rows = rows.filter((r) => r.fsn_class === fsnFilter);
+    }
+    if (riskFilter !== 'all') {
+      rows = rows.filter((r) => r.stockout_risk === riskFilter);
+    }
+    return rows;
+  }, [forecastData.rows, fsnFilter, riskFilter]);
+
+  const restockRows = useMemo(() => {
+    let rows = mapRestockRows(restockData.rows);
+    if (fsnFilter !== 'all') {
+      rows = rows.filter((r) => r.fsn_class === fsnFilter);
+    }
+    if (severityFilter !== 'all') {
+      rows = rows.filter((r) => r.severity === severityFilter);
+    }
+    return rows;
+  }, [restockData.rows, fsnFilter, severityFilter]);
+
   const consumptionRows = useMemo(
     () => mapConsumptionRows(consumption.rows),
     [consumption.rows],
@@ -613,11 +750,15 @@ export default function SparePartManagement() {
   const activeColumns =
     activeTab === 'slow'
       ? slowColumns
-      : activeTab === 'consumption'
-        ? consumptionColumns
-        : activeTab === 'hold'
-          ? holdColumns
-          : [];
+      : activeTab === 'forecast'
+        ? forecastColumns
+        : activeTab === 'restock'
+          ? restockColumns
+          : activeTab === 'consumption'
+            ? consumptionColumns
+            : activeTab === 'hold'
+              ? holdColumns
+              : [];
 
   useEffect(() => {
     setCols(activeColumns.map((c) => c.name));
@@ -644,11 +785,15 @@ export default function SparePartManagement() {
   const activeRows =
     activeTab === 'slow'
       ? slowRows
-      : activeTab === 'consumption'
-        ? consumptionRows
-        : activeTab === 'hold'
-          ? holdRows
-          : [];
+      : activeTab === 'forecast'
+        ? forecastRows
+        : activeTab === 'restock'
+          ? restockRows
+          : activeTab === 'consumption'
+            ? consumptionRows
+            : activeTab === 'hold'
+              ? holdRows
+              : [];
 
   const scopedRows = useMemo(
     () => applyAdvancedConditions(activeRows, advanced),
@@ -684,7 +829,16 @@ export default function SparePartManagement() {
     if (
       colName === 'on_hand' ||
       colName === 'quantity_net' ||
-      colName === 'quantity_issued'
+      colName === 'quantity_issued' ||
+      colName === 'qty_issued_window' ||
+      colName === 'daily_issue_rate' ||
+      colName === 'forecast_30' ||
+      colName === 'forecast_60' ||
+      colName === 'forecast_90' ||
+      colName === 'suggested_reorder_qty' ||
+      colName === 'suggested_qty' ||
+      colName === 'minimum_stock' ||
+      colName === 're_order_level'
     ) {
       return fmtNum(row[colName]);
     }
@@ -787,7 +941,18 @@ export default function SparePartManagement() {
           TABS.find((t) => t.id === activeTab)?.label || 'Spare part consumption report';
         const filtersText = [
           ...activeChips.map((c) => c.label),
-          activeTab === 'slow' && fsnFilter !== 'all' ? `FSN: ${fsnFilter}` : null,
+          (activeTab === 'slow' ||
+            activeTab === 'forecast' ||
+            activeTab === 'restock') &&
+          fsnFilter !== 'all'
+            ? `FSN: ${fsnFilter}`
+            : null,
+          activeTab === 'forecast' && riskFilter !== 'all'
+            ? `Risk: ${riskFilter}`
+            : null,
+          activeTab === 'restock' && severityFilter !== 'all'
+            ? `Severity: ${severityFilter}`
+            : null,
         ]
           .filter(Boolean)
           .join('  ·  ');
@@ -814,12 +979,19 @@ export default function SparePartManagement() {
       const columns =
         tab === 'slow'
           ? slowColumns
-          : tab === 'consumption'
-            ? consumptionColumns
-            : holdColumns;
+          : tab === 'forecast'
+            ? forecastColumns
+            : tab === 'restock'
+              ? restockColumns
+              : tab === 'consumption'
+                ? consumptionColumns
+                : holdColumns;
       let source = loaded[tab] || [];
-      if (tab === 'slow' && fsnFilter !== 'all') {
+      if ((tab === 'slow' || tab === 'forecast' || tab === 'restock') && fsnFilter !== 'all') {
         source = source.filter((r) => r.fsn_class === fsnFilter);
+      }
+      if (tab === 'forecast' && riskFilter !== 'all') {
+        source = source.filter((r) => r.stockout_risk === riskFilter);
       }
       const rows = applyAdvancedConditions(source, advanced);
       const colNames =
@@ -852,18 +1024,83 @@ export default function SparePartManagement() {
   };
 
   const rowKey =
-    activeTab === 'slow'
+    activeTab === 'slow' || activeTab === 'forecast' || activeTab === 'restock'
       ? 'part_code'
       : 'issue_number';
+
+  const ackRestockAlert = async (alertId, e) => {
+    e?.stopPropagation?.();
+    if (!alertId) return;
+    try {
+      await API.post(`/spare-parts/management/restock-alerts/${encodeURIComponent(alertId)}/ack`);
+      toast.success('Restock alert acknowledged');
+      setRestockData((prev) => ({
+        ...prev,
+        rows: (prev.rows || []).map((r) =>
+          r.alert_id === alertId ? { ...r, status: 'ACKED' } : r,
+        ),
+        summary: prev.summary
+          ? {
+              ...prev.summary,
+              open: Math.max(0, (prev.summary.open || 0) - 1),
+              acked: (prev.summary.acked || 0) + 1,
+            }
+          : prev.summary,
+      }));
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              restock_alerts_open: Math.max(0, (prev.restock_alerts_open || 0) - 1),
+            }
+          : prev,
+      );
+    } catch (err) {
+      showBackendTextToast({
+        toast,
+        fallbackText: 'Failed to acknowledge alert',
+        type: 'error',
+      });
+    }
+  };
 
   const renderCellValue = (col, row) => {
     if (col.name === 'fsn_class' || col.name === 'speed_class') {
       return <FsnBadge value={row[col.name]} />;
     }
+    if (col.name === 'stockout_risk') {
+      return <RiskBadge value={row[col.name]} />;
+    }
+    if (col.name === 'severity') {
+      return <SeverityBadge value={row.severity} />;
+    }
+    if (col.name === 'ack_action') {
+      if (row.status === 'OPEN') {
+        return (
+          <button
+            type="button"
+            className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-50"
+            onClick={(e) => ackRestockAlert(row.alert_id, e)}
+          >
+            Acknowledge
+          </button>
+        );
+      }
+      return <span className="text-xs text-slate-500">{row.status || '—'}</span>;
+    }
     if (
       col.name === 'on_hand' ||
       col.name === 'quantity_net' ||
-      col.name === 'quantity_issued'
+      col.name === 'quantity_issued' ||
+      col.name === 'qty_issued_window' ||
+      col.name === 'daily_issue_rate' ||
+      col.name === 'forecast_30' ||
+      col.name === 'forecast_60' ||
+      col.name === 'forecast_90' ||
+      col.name === 'suggested_reorder_qty' ||
+      col.name === 'suggested_qty' ||
+      col.name === 'minimum_stock' ||
+      col.name === 're_order_level'
     ) {
       return fmtNum(row[col.name]);
     }
@@ -874,12 +1111,21 @@ export default function SparePartManagement() {
   const selectedPart = useMemo(() => {
     if (!selectedPartCode) return null;
     return (
+      (restockData.rows || []).find((r) => r.part_code === selectedPartCode) ||
+      (forecastData.rows || []).find((r) => r.part_code === selectedPartCode) ||
       (slowData.rows || []).find((r) => r.part_code === selectedPartCode) ||
       (holdData.rows || []).find((r) => r.part_code === selectedPartCode) ||
       (consumption.rows || []).find((r) => r.part_code === selectedPartCode) ||
       null
     );
-  }, [selectedPartCode, slowData.rows, holdData.rows, consumption.rows]);
+  }, [
+    selectedPartCode,
+    restockData.rows,
+    forecastData.rows,
+    slowData.rows,
+    holdData.rows,
+    consumption.rows,
+  ]);
 
   const detailHoldRows = useMemo(
     () => (holdData.rows || []).filter((r) => r.part_code === selectedPartCode),
@@ -1176,14 +1422,16 @@ export default function SparePartManagement() {
                 />
                 <StatCard
                   icon={AlertTriangle}
-                  label="Non-moving / dead"
-                  value={fmtNum(slowData.summary?.nonMoving)}
-                  hint={`${fmtNum(slowData.summary?.deadStock)} dead stock · ${thresholdDays}d`}
-                  onClick={() => openSlowWithFsn('Non-moving')}
+                  label="Restock alerts"
+                  value={fmtNum(
+                    summary?.restock_alerts_open ?? restockData.summary?.open ?? restockData.summary?.total,
+                  )}
+                  hint={`${fmtNum(summary?.restock_alerts_critical ?? restockData.summary?.critical)} critical · often-moving / min level`}
+                  onClick={() => setActiveTab('restock')}
                 />
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
                   <h3 className="text-sm font-semibold text-slate-800">FSN snapshot</h3>
                   <ul className="mt-3 space-y-2 text-sm">
@@ -1224,6 +1472,28 @@ export default function SparePartManagement() {
                       </button>
                     </li>
                   </ul>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-sm font-semibold text-slate-800">Restock intimations</h3>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">
+                    {fmtNum(restockData.summary?.total ?? summary?.restock_alerts_open)}
+                    <span className="text-sm font-normal text-slate-500"> parts</span>
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {fmtNum(restockData.summary?.critical)} critical ·{' '}
+                    {fmtNum(restockData.summary?.warn)} warn ·{' '}
+                    {fmtNum(restockData.summary?.fast)} Fast-moving
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-3 text-sm text-sky-700 hover:underline"
+                    onClick={() => {
+                      setActiveTab('restock');
+                      setSeverityFilter('all');
+                    }}
+                  >
+                    View restock alerts →
+                  </button>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
                   <h3 className="text-sm font-semibold text-slate-800">Consumption period</h3>
@@ -1295,6 +1565,24 @@ export default function SparePartManagement() {
         </div>
       )}
 
+      {activeTab === 'restock' && hasViewed && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-medium">Notification levels for Fast-moving parts</p>
+          <p className="mt-1 text-amber-800/90">
+            Set <strong>Reorder level</strong> (warn) and <strong>Minimum stock</strong> (critical)
+            on Spare Part Category. When on-hand reaches that level, users with inventory access get
+            an inbox + push alert (also checked daily at 8:00 AM IST).
+          </p>
+          <button
+            type="button"
+            className="mt-2 text-sm font-medium text-sky-800 hover:underline"
+            onClick={() => navigate('/master-data/spare-parts-configuration')}
+          >
+            Open Spare Part Category Config →
+          </button>
+        </div>
+      )}
+
       {activeTab !== 'overview' && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative min-h-[200px]">
           {loading && (
@@ -1313,7 +1601,9 @@ export default function SparePartManagement() {
               Preview • {scopedRows.length} rows
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {activeTab === 'slow' && (
+              {(activeTab === 'slow' ||
+                activeTab === 'forecast' ||
+                activeTab === 'restock') && (
                 <select
                   className="rounded-lg border border-slate-300 px-2 py-1 text-sm bg-white"
                   value={fsnFilter}
@@ -1324,6 +1614,34 @@ export default function SparePartManagement() {
                   <option value="Fast">Fast</option>
                   <option value="Slow">Slow</option>
                   <option value="Non-moving">Non-moving</option>
+                </select>
+              )}
+              {activeTab === 'forecast' && (
+                <select
+                  className="rounded-lg border border-slate-300 px-2 py-1 text-sm bg-white"
+                  value={riskFilter}
+                  onChange={(e) => setRiskFilter(e.target.value)}
+                  title="Risk filter"
+                >
+                  <option value="all">All risk</option>
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Watch">Watch</option>
+                  <option value="Low">Low</option>
+                  <option value="Overstock">Overstock</option>
+                </select>
+              )}
+              {activeTab === 'restock' && (
+                <select
+                  className="rounded-lg border border-slate-300 px-2 py-1 text-sm bg-white"
+                  value={severityFilter}
+                  onChange={(e) => setSeverityFilter(e.target.value)}
+                  title="Severity filter"
+                >
+                  <option value="all">All severity</option>
+                  <option value="critical">Critical</option>
+                  <option value="warn">Warn</option>
                 </select>
               )}
               <div className="w-44">

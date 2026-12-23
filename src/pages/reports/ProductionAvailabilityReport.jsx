@@ -613,7 +613,7 @@ export default function ProductionAvailabilityReport() {
                             <p className="text-sm text-slate-500">No machines in scope for this shift.</p>
                           ) : (
                             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                              <table className="w-full min-w-[560px] text-sm">
+                              <table className="w-full min-w-[640px] text-sm">
                                 <thead>
                                   <tr className="border-b border-slate-100 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                                     <th className="px-4 py-2.5">Machine</th>
@@ -621,6 +621,12 @@ export default function ProductionAvailabilityReport() {
                                     <th className="px-4 py-2.5 text-right">Downtime</th>
                                     <th className="px-4 py-2.5 text-right">Available</th>
                                     <th className="px-4 py-2.5 text-right">Availability</th>
+                                    <th
+                                      className="px-4 py-2.5 text-right"
+                                      title="MTBF = operating time ÷ failures within this shift. In-progress shifts only up to now."
+                                    >
+                                      MTBF
+                                    </th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -641,6 +647,18 @@ export default function ProductionAvailabilityReport() {
                                       </td>
                                       <td className="px-4 py-2.5 text-right">
                                         <AvailBadge value={a.availability} />
+                                      </td>
+                                      <td className="px-4 py-2.5 text-right">
+                                        <span
+                                          className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-800"
+                                          title={
+                                            a.mtbf_failures > 0
+                                              ? `Operating ${fmtMin(a.mtbf_operating_minutes)} ÷ ${a.mtbf_failures} failure${a.mtbf_failures === 1 ? '' : 's'}`
+                                              : 'No failures this shift'
+                                          }
+                                        >
+                                          {fmtMtbf(a.mtbf_minutes)}
+                                        </span>
                                       </td>
                                     </tr>
                                   ))}

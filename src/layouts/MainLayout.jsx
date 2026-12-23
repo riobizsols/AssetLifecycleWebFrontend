@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import DatabaseSidebar from "../components/DatabaseSidebar";
 import WhatsAppFloatingButton from "../components/whatsapp/WhatsAppFloatingButton";
+import RioAiAssistant from "../components/rio/RioAiAssistant";
 import Header from "./Header";
 
 export default function MainLayout({ children }) {
@@ -27,6 +28,8 @@ export default function MainLayout({ children }) {
         </main>
       </div>
 
+      {/* RIO AI chatbot + voice (mic) — all tenants; CM hidden for now */}
+      <RioAiAssistant />
       {/* ORG004-only WhatsApp document sharing */}
       <WhatsAppFloatingButton />
     </div>

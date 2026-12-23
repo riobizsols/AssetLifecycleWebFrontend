@@ -8,7 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 
 export const SPARE_WORKFLOWS = ["SPARE_APPROVAL", "SPARE_REQUESTED", "SPARE_ISSUED", "SPARE_CONFIRMED"];
-export const STOCK_WORKFLOWS = ["STOCK_OUT_OF_STOCK", "STOCK_NEEDS_PURCHASE"];
+export const STOCK_WORKFLOWS = ["STOCK_OUT_OF_STOCK", "STOCK_NEEDS_PURCHASE", "STOCK_REORDER"];
 
 export const isSpareAlert = (alert) => SPARE_WORKFLOWS.includes(alert?.workflowType);
 export const isStockAlert = (alert) => STOCK_WORKFLOWS.includes(alert?.workflowType);
@@ -132,6 +132,7 @@ const workflowAlertType = (n, t) => {
   if (n.workflowType === "CONSUMPTION_MISS") return "Consumption Miss Alert";
   if (n.workflowType === "STOCK_OUT_OF_STOCK") return "Out of stock";
   if (n.workflowType === "STOCK_NEEDS_PURCHASE") return "Needs purchase";
+  if (n.workflowType === "STOCK_REORDER") return "Restock — Fast mover";
   if (isCbmNotification(n)) return n.maintenanceType || "Condition Based Maintenance";
   return n.maintenanceType || "Regular Maintenance";
 };

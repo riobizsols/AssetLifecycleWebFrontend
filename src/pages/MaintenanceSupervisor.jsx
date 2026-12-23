@@ -43,6 +43,21 @@ const MaintenanceSupervisor = () => {
     [schedules, t],
   );
 
+  const statusCounts = useMemo(() => {
+    const counts = { IN: 0, AP: 0, CO: 0 };
+    (data || []).forEach((row) => {
+      const code = String(row?.status || '').toUpperCase();
+      if (code in counts) counts[code] += 1;
+    });
+    return counts;
+  }, [data]);
+
+  const activeStatusFilter = useMemo(() => {
+    const hit = (filterValues.columnFilters || []).find((f) => f.column === 'status');
+    const value = Array.isArray(hit?.value) ? hit.value[0] : hit?.value;
+    return value ? String(value).toUpperCase() : '';
+  }, [filterValues.columnFilters]);
+
   const [columns] = useState([
     { label: t('maintenanceSupervisor.id'), name: "ams_id", visible: true },
     { label: t('maintenanceSupervisor.assetID'), name: "asset_id", visible: true },
@@ -80,6 +95,11 @@ const MaintenanceSupervisor = () => {
 
   const handleFilterChange = (columnName, value) => {
     setFilterValues((prev) => applyListFilterChange(prev, columnName, value));
+  };
+
+  const handleStatusSummaryClick = (statusCode) => {
+    const next = activeStatusFilter === statusCode ? '' : statusCode;
+    handleFilterChange('status', next);
   };
 
   const handleSort = (column) => {
@@ -202,6 +222,7 @@ const MaintenanceSupervisor = () => {
     name: col.name,
     options: col.name === 'status' ? [
       { label: t('maintenanceSupervisor.initiated'), value: "IN" },
+      { label: t('maintenanceSupervisor.actionPending'), value: "AP" },
       { label: t('maintenanceSupervisor.inProgress'), value: "IP" },
       { label: t('maintenanceSupervisor.completed'), value: "CO" },
       { label: t('maintenanceSupervisor.cancelled'), value: "CA" }
@@ -225,6 +246,59 @@ const MaintenanceSupervisor = () => {
           You are offline and not signed in. Connect and log in to load maintenance. Offline login is not available.
         </div>
       )}
+
+      <div className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          {t('maintenanceSupervisor.statusSummary')}
+        </p>
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            {
+              code: 'IN',
+              label: t('maintenanceSupervisor.initiated'),
+              value: statusCounts.IN,
+              active: 'border-blue-500 bg-blue-50 text-blue-800',
+              idle: 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300',
+              valueClass: 'text-blue-700',
+            },
+            {
+              code: 'AP',
+              label: t('maintenanceSupervisor.actionPending'),
+              value: statusCounts.AP,
+              active: 'border-amber-500 bg-amber-50 text-amber-900',
+              idle: 'border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300',
+              valueClass: 'text-amber-700',
+            },
+            {
+              code: 'CO',
+              label: t('maintenanceSupervisor.completed'),
+              value: statusCounts.CO,
+              active: 'border-emerald-500 bg-emerald-50 text-emerald-900',
+              idle: 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300',
+              valueClass: 'text-emerald-700',
+            },
+          ].map((item) => {
+            const selected = activeStatusFilter === item.code;
+            return (
+              <button
+                key={item.code}
+                type="button"
+                onClick={() => handleStatusSummaryClick(item.code)}
+                className={`rounded-lg border px-3 py-2 text-left transition ${
+                  selected ? item.active : item.idle
+                }`}
+                aria-pressed={selected}
+              >
+                <div className={`text-2xl font-semibold tabular-nums ${item.valueClass}`}>
+                  {item.value}
+                </div>
+                <div className="mt-0.5 text-xs font-medium">{item.label}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <ContentBox
         filters={filters}
         dateFilterField="raw_act_maint_st_date"

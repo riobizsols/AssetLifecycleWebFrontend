@@ -142,6 +142,7 @@ import ProductionAvailabilityReport from "../pages/reports/ProductionAvailabilit
 import ProductionDashboard from "../pages/production/ProductionDashboard";
 import ProductionLines from "../pages/production/ProductionLines";
 import MachineAvailability from "../pages/production/MachineAvailability";
+import VoiceAssistant from "../pages/voice/VoiceAssistant";
 import ProductionDataEntry from "../pages/production/ProductionDataEntry";
 import AdminSettingsRedirect from "./AdminSettingsRedirect";
 import AdminSettingsLayout from "../layouts/AdminSettingsLayout";
@@ -834,6 +835,16 @@ export default function AppRoutes() {
             <ProtectedRoute requiredAppId="MACHAVAIL">
               <MainLayout>
                 <MachineAvailability />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/voice-assistant"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <VoiceAssistant />
               </MainLayout>
             </ProtectedRoute>
           }

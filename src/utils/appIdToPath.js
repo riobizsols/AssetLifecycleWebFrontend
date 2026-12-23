@@ -58,6 +58,7 @@ export const APP_ID_TO_PATH = {
   PRODUCTIONLINES: '/production/lines',
   MACHAVAIL: '/production/machine-availability',
   PRODUCTIONDATA: '/production/data-entry',
+  VOICEASSISTANT: '/voice-assistant',
   ADMINSETTINGS: '/admin-settings-view',
   MASTERDATA: '/master-data/vendors',
   ORGANIZATIONS: '/master-data/organizations',
