@@ -27,6 +27,7 @@ import { useAcmContextStore } from '../../store/useAcmContextStore';
 import { isRealEstateOrgId } from '../../utils/realEstateOrg';
 import { formatWarrantyEnd, warrantyEndDate } from '../../utils/warrantyPeriod';
 import { isRealEstateOrg007Ui, isRealEstateTenant } from '../../utils/tenantOrgFlags';
+import StickerScanAssist from '../ai/StickerScanAssist';
 
 const isCoordinateInRange = (value, min, max) => {
   const text = String(value ?? '').trim();
@@ -1464,6 +1465,26 @@ const AddAssetForm = ({ userRole }) => {
           ))}
         </div>
       </div>
+      {activeTab === 'Configuration' && (
+        <div className="px-8 pb-4">
+          <StickerScanAssist
+            title="Scan sticker"
+            onApply={(fields) => {
+              setForm((prev) => ({
+                ...prev,
+                serialNumberMode: fields.serial_number ? 'existing' : prev.serialNumberMode,
+                serialNumber: fields.serial_number || prev.serialNumber,
+                vendorBrand: fields.brand || prev.vendorBrand,
+                vendorModel: fields.model || prev.vendorModel,
+                description: prev.description || [fields.brand, fields.model, fields.voltage, fields.power]
+                  .filter(Boolean)
+                  .join(' · '),
+              }));
+              toast.success('Sticker fields applied. Check them before saving.');
+            }}
+          />
+        </div>
+      )}
       {hideCommercialSections && activeTab === 'Satellite Map Integration' && (
         <div className="px-8 pb-6">
           <div className="flex flex-wrap items-end gap-4">

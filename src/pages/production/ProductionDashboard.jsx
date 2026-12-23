@@ -24,6 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { productionService } from '../../services/productionService';
+import OeeAiExplainPanel, { OeeAiButton } from '../../components/production/OeeAiExplain';
 
 const FULLSCREEN_PATH = '/production/dashboard?fullscreen=1';
 
@@ -65,7 +66,10 @@ function KpiCard({ icon: Icon, label, value, suffix = '', tone = 'slate' }) {
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+            {onExplain ? <OeeAiButton onClick={onExplain} title={`Explain ${label}`} /> : null}
+          </div>
           <p className="mt-0.5 text-2xl font-semibold tabular-nums leading-tight text-slate-900">
             {value == null || value === '' ? '—' : `${value}${suffix}`}
           </p>
@@ -92,7 +96,7 @@ function StatusPill({ status, alert }) {
   );
 }
 
-function MachineCard({ m }) {
+function MachineCard({ m, onExplain }) {
   const alert = m.status === 'Alert';
   return (
     <div
@@ -110,7 +114,10 @@ function MachineCard({ m }) {
           </div>
           <p className="mt-0.5 truncate text-[11px] text-slate-500">{m.asset_id}</p>
         </div>
-        <StatusPill status={m.status} alert={alert} />
+        <div className="flex items-center gap-1.5">
+          {onExplain ? <OeeAiButton onClick={onExplain} title={`Explain ${m.asset_name} OEE`} /> : null}
+          <StatusPill status={m.status} alert={alert} />
+        </div>
       </div>
       <div className="mt-3 grid grid-cols-4 gap-1.5">
         {[
@@ -131,7 +138,7 @@ function MachineCard({ m }) {
   );
 }
 
-function Donut({ label, oee, a, p, q }) {
+function Donut({ label, oee, a, p, q, onExplain }) {
   const pct = Math.max(0, Math.min(100, Number(oee) || 0));
   const r = 32;
   const c = 2 * Math.PI * r;
@@ -158,8 +165,11 @@ function Donut({ label, oee, a, p, q }) {
           <span className="text-lg font-bold tabular-nums text-slate-900">{pct}%</span>
         </div>
       </div>
-      <div className="mt-2 max-w-full truncate text-center text-sm font-semibold text-slate-800" title={label}>
-        {label}
+      <div className="mt-2 flex max-w-full items-center justify-center gap-1.5">
+        <span className="truncate text-center text-sm font-semibold text-slate-800" title={label}>
+          {label}
+        </span>
+        {onExplain ? <OeeAiButton onClick={onExplain} title={`Explain ${label} OEE`} /> : null}
       </div>
       <div className="mt-1 flex gap-2 text-[10px] font-medium text-slate-500">
         <span>A {a}%</span>
@@ -170,7 +180,7 @@ function Donut({ label, oee, a, p, q }) {
   );
 }
 
-function MetricRow({ icon: Icon, label, value, tone }) {
+function MetricRow({ icon: Icon, label, value, tone, onExplain }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -179,7 +189,10 @@ function MetricRow({ icon: Icon, label, value, tone }) {
         </div>
         <span className="truncate text-sm text-slate-600">{label}</span>
       </div>
-      <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{value}</span>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="text-sm font-semibold tabular-nums text-slate-900">{value}</span>
+        {onExplain ? <OeeAiButton onClick={onExplain} title={`Explain ${label}`} /> : null}
+      </div>
     </div>
   );
 }
@@ -205,6 +218,7 @@ export default function ProductionDashboard({ fullscreen = false }) {
   const [shiftId, setShiftId] = useState('');
   const [date, setDate] = useState(() => todayISO());
   const [loading, setLoading] = useState(true);
+  const [explainReq, setExplainReq] = useState(null);
 
   const loadMeta = useCallback(async () => {
     try {
@@ -279,6 +293,12 @@ export default function ProductionDashboard({ fullscreen = false }) {
   const summary = data?.summary || {};
   const kpi = data?.production_kpi || {};
   const opcOn = !!data?.opc_connected;
+  const explainBase = {
+    date,
+    shift_id: shiftId || undefined,
+    filter_line_id: lineId || undefined,
+  };
+  const openExplain = (extra) => setExplainReq({ ...explainBase, ...extra });
 
   return (
     <div
@@ -386,10 +406,38 @@ export default function ProductionDashboard({ fullscreen = false }) {
               <KpiCard icon={Factory} label="Production Lines" value={summary.production_lines} tone="navy" />
               <KpiCard icon={Cog} label="Total Machines" value={summary.total_machines} tone="slate" />
               <KpiCard icon={Radio} label="Monitored Tags" value={summary.monitored_tags} tone="sky" />
-              <KpiCard icon={Gauge} label="Overall OEE" value={summary.overall_oee} suffix="%" tone="violet" />
-              <KpiCard icon={CheckCircle2} label="Availability" value={summary.availability} suffix="%" tone="emerald" />
-              <KpiCard icon={Zap} label="Performance" value={summary.performance} suffix="%" tone="amber" />
-              <KpiCard icon={Award} label="Quality" value={summary.quality} suffix="%" tone="emerald" />
+              <KpiCard
+                icon={Gauge}
+                label="Overall OEE"
+                value={summary.overall_oee}
+                suffix="%"
+                tone="violet"
+                onExplain={() => openExplain({ scope: 'metric', metric: 'oee' })}
+              />
+              <KpiCard
+                icon={CheckCircle2}
+                label="Availability"
+                value={summary.availability}
+                suffix="%"
+                tone="emerald"
+                onExplain={() => openExplain({ scope: 'metric', metric: 'availability' })}
+              />
+              <KpiCard
+                icon={Zap}
+                label="Performance"
+                value={summary.performance}
+                suffix="%"
+                tone="amber"
+                onExplain={() => openExplain({ scope: 'metric', metric: 'performance' })}
+              />
+              <KpiCard
+                icon={Award}
+                label="Quality"
+                value={summary.quality}
+                suffix="%"
+                tone="emerald"
+                onExplain={() => openExplain({ scope: 'metric', metric: 'quality' })}
+              />
             </div>
 
             {/* Line cards */}
@@ -416,6 +464,11 @@ export default function ProductionDashboard({ fullscreen = false }) {
                         <div className="text-base font-bold tabular-nums">{line.line_oee}%</div>
                         <div className="text-[9px] font-semibold uppercase tracking-wide text-white/65">OEE</div>
                       </div>
+                      <OeeAiButton
+                        onClick={() => openExplain({ scope: 'line', line_id: line.line_id, metric: 'oee' })}
+                        title={`Explain ${line.line_name} OEE`}
+                        className="bg-white/10 text-white ring-white/20 hover:bg-white hover:text-[#0E2F4B]"
+                      />
                       {line.alert_count > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-bold uppercase">
                           <AlertTriangle className="h-3 w-3" />
@@ -433,7 +486,13 @@ export default function ProductionDashboard({ fullscreen = false }) {
                     {(line.machines || []).length === 0 ? (
                       <p className="col-span-2 py-6 text-center text-sm text-slate-500">No machines on this line</p>
                     ) : (
-                      (line.machines || []).map((m) => <MachineCard key={m.asset_id} m={m} />)
+                      (line.machines || []).map((m) => (
+                        <MachineCard
+                          key={m.asset_id}
+                          m={m}
+                          onExplain={() => openExplain({ scope: 'machine', asset_id: m.asset_id, metric: 'oee' })}
+                        />
+                      ))
                     )}
                   </div>
                 </div>
@@ -454,6 +513,12 @@ export default function ProductionDashboard({ fullscreen = false }) {
                   icon={Gauge}
                   title="Machine OEE"
                   subtitle="Donut view of OEE with Availability · Performance · Quality"
+                  action={
+                    <OeeAiButton
+                      onClick={() => openExplain({ scope: 'plant', metric: 'oee' })}
+                      title="Explain plant OEE"
+                    />
+                  }
                 />
                 <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
                   {(data?.machine_oee || []).map((m) => (
@@ -464,6 +529,7 @@ export default function ProductionDashboard({ fullscreen = false }) {
                       a={m.availability}
                       p={m.performance}
                       q={m.quality}
+                      onExplain={() => openExplain({ scope: 'machine', asset_id: m.asset_id, metric: 'oee' })}
                     />
                   ))}
                   {(data?.machine_oee || []).length === 0 && (
@@ -473,37 +539,52 @@ export default function ProductionDashboard({ fullscreen = false }) {
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <SectionHeader icon={BarChart3} title="Production KPI" subtitle="Selected date & shift" />
+                <SectionHeader
+                  icon={BarChart3}
+                  title="Production KPI"
+                  subtitle="Selected date & shift"
+                  action={
+                    <OeeAiButton
+                      onClick={() => openExplain({ scope: 'plant', metric: 'oee' })}
+                      title="Explain production KPIs"
+                    />
+                  }
+                />
                 <div className="space-y-2 p-4">
                   <MetricRow
                     icon={Package}
                     label="Actual / Target"
                     value={`${kpi.actual ?? 0} / ${kpi.target ?? 0}${kpi.achievement_pct != null ? ` (${kpi.achievement_pct}%)` : ''}`}
                     tone="bg-sky-50 text-sky-700"
+                    onExplain={() => openExplain({ scope: 'metric', metric: 'achievement' })}
                   />
                   <MetricRow
                     icon={Timer}
                     label="Cycle Time (Avg)"
                     value={kpi.cycle_time_avg != null ? `${kpi.cycle_time_avg} min` : '—'}
                     tone="bg-slate-100 text-slate-700"
+                    onExplain={() => openExplain({ scope: 'metric', metric: 'cycle_time' })}
                   />
                   <MetricRow
                     icon={CheckCircle2}
                     label="Machine Availability"
                     value={`${kpi.machine_availability ?? 0}%`}
                     tone="bg-emerald-50 text-emerald-700"
+                    onExplain={() => openExplain({ scope: 'metric', metric: 'machine_availability' })}
                   />
                   <MetricRow
                     icon={Award}
                     label="First Pass Yield"
                     value={`${kpi.first_pass_yield ?? 0}%`}
                     tone="bg-violet-50 text-violet-700"
+                    onExplain={() => openExplain({ scope: 'metric', metric: 'first_pass_yield' })}
                   />
                   <MetricRow
                     icon={Percent}
                     label="Scrap Rate"
                     value={`${kpi.scrap_rate ?? 0}%`}
                     tone="bg-rose-50 text-rose-700"
+                    onExplain={() => openExplain({ scope: 'metric', metric: 'scrap_rate' })}
                   />
                 </div>
               </div>
@@ -629,6 +710,12 @@ export default function ProductionDashboard({ fullscreen = false }) {
                   icon={LineChart}
                   title="Rolling 12h Availability"
                   subtitle="Hourly availability trend from downtime overlap (IST)"
+                  action={
+                    <OeeAiButton
+                      onClick={() => openExplain({ scope: 'metric', metric: 'rolling_availability' })}
+                      title="Explain rolling availability"
+                    />
+                  }
                 />
                 <div className="px-5 pb-5 pt-3">
                   {(data?.oee_12h || []).length === 0 ? (
@@ -670,6 +757,12 @@ export default function ProductionDashboard({ fullscreen = false }) {
                 icon={TrendingUp}
                 title="OEE by Production Line"
                 subtitle="Availability, Performance, Quality comparison"
+                action={
+                  <OeeAiButton
+                    onClick={() => openExplain({ scope: 'plant', metric: 'oee' })}
+                    title="Explain line OEE comparison"
+                  />
+                }
               />
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">
@@ -710,6 +803,11 @@ export default function ProductionDashboard({ fullscreen = false }) {
           </>
         )}
       </div>
+      <OeeAiExplainPanel
+        open={!!explainReq}
+        request={explainReq}
+        onClose={() => setExplainReq(null)}
+      />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { productionService } from '../../services/productionService';
+import OeeAiExplainPanel, { OeeAiButton } from '../../components/production/OeeAiExplain';
 
 const TABS = [
   {
@@ -92,7 +93,7 @@ function AvailBar({ value }) {
   );
 }
 
-function Kpi({ icon: Icon, label, value, hint, tone = 'slate', compact = false }) {
+function Kpi({ icon: Icon, label, value, hint, tone = 'slate', compact = false, onExplain }) {
   const tones = {
     slate: 'bg-slate-100 text-slate-700',
     emerald: 'bg-emerald-50 text-emerald-700',
@@ -107,7 +108,10 @@ function Kpi({ icon: Icon, label, value, hint, tone = 'slate', compact = false }
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+            {onExplain ? <OeeAiButton onClick={onExplain} title={`Explain ${label}`} /> : null}
+          </div>
           <p
             className={
               compact
@@ -153,6 +157,7 @@ export default function ProductionAvailabilityReport() {
   const [expandedDays, setExpandedDays] = useState({});
   const [expandedShifts, setExpandedShifts] = useState({});
   const [hasRun, setHasRun] = useState(false);
+  const [explainReq, setExplainReq] = useState(null);
 
   const ensureLines = useCallback(async () => {
     if (linesLoaded) return;
@@ -422,6 +427,17 @@ export default function ProductionAvailabilityReport() {
                   value={`${dayKpis.avg}%`}
                   hint={`Planned ${fmtMin(dayKpis.planned)} / day`}
                   tone="emerald"
+                  onExplain={() =>
+                    setExplainReq({
+                      scope: 'report',
+                      metric: 'machine_availability',
+                      report_view: 'day-wise',
+                      date: to,
+                      from: `${from} 00:00:00`,
+                      to: `${to} 23:59:59`,
+                      filter_line_id: lineId || undefined,
+                    })
+                  }
                 />
                 <Kpi
                   icon={Timer}
@@ -429,6 +445,17 @@ export default function ProductionAvailabilityReport() {
                   value={fmtMin(dayKpis.totalDown)}
                   hint={`${dayKpis.assetDays} machine-days`}
                   tone="amber"
+                  onExplain={() =>
+                    setExplainReq({
+                      scope: 'report',
+                      metric: 'downtime',
+                      report_view: 'day-wise',
+                      date: to,
+                      from: `${from} 00:00:00`,
+                      to: `${to} 23:59:59`,
+                      filter_line_id: lineId || undefined,
+                    })
+                  }
                 />
                 <Kpi
                   icon={AlertTriangle}
@@ -597,6 +624,17 @@ export default function ProductionAvailabilityReport() {
                   label="Avg availability"
                   value={`${shiftKpis.avg}%`}
                   tone="emerald"
+                  onExplain={() =>
+                    setExplainReq({
+                      scope: 'report',
+                      metric: 'machine_availability',
+                      report_view: 'shift-wise',
+                      date,
+                      from: `${date} 00:00:00`,
+                      to: `${date} 23:59:59`,
+                      filter_line_id: lineId || undefined,
+                    })
+                  }
                 />
                 <Kpi
                   icon={Timer}
@@ -604,6 +642,17 @@ export default function ProductionAvailabilityReport() {
                   value={fmtMin(shiftKpis.totalDown)}
                   hint={shiftKpis.worstLabel !== '—' ? `Lowest: ${shiftKpis.worstLabel}` : undefined}
                   tone="amber"
+                  onExplain={() =>
+                    setExplainReq({
+                      scope: 'report',
+                      metric: 'downtime',
+                      report_view: 'shift-wise',
+                      date,
+                      from: `${date} 00:00:00`,
+                      to: `${date} 23:59:59`,
+                      filter_line_id: lineId || undefined,
+                    })
+                  }
                 />
               </div>
             )}
@@ -728,6 +777,11 @@ export default function ProductionAvailabilityReport() {
           </>
         )}
       </div>
+      <OeeAiExplainPanel
+        open={!!explainReq}
+        request={explainReq}
+        onClose={() => setExplainReq(null)}
+      />
     </div>
   );
 }

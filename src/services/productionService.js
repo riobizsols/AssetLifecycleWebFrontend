@@ -26,6 +26,8 @@ export const productionService = {
   dayWiseReport: (params) => API.get('/production/reports/day-wise', { params }).then(data),
   shiftWiseReport: (params) => API.get('/production/reports/shift-wise', { params }).then(data),
   getDashboard: (params) => API.get('/production/dashboard', { params }).then(data),
+  getOeeExplainStatus: () => API.get('/production/oee/explain/status').then(data),
+  explainOee: (body) => API.post('/production/oee/explain', body).then(data),
 
   listAssets: () => API.get('/assets', { params: { limit: 500 } }).then((res) => {
     const raw = res.data?.data ?? res.data?.assets ?? res.data;
