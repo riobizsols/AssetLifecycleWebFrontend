@@ -5,7 +5,6 @@ import { toast } from 'react-hot-toast';
 import API from '../../lib/axios';
 import { invalidateCache } from '../../utils/apiCache';
 import EnhancedDropdown from '../../components/ui/EnhancedDropdown';
-import StickerScanAssist from '../../components/ai/StickerScanAssist';
 
 const CREATE_NEW = 'CREATE_NEW';
 const lotListPath = '/master-data/spare-parts';
@@ -965,21 +964,6 @@ const SpareParts = () => {
           {isEdit ? 'Edit Spare Part Lot' : 'Spare Part Lot'}
         </h1>
       </div>
-
-      {!isEdit ? (
-        <div className="px-6 pt-4">
-          <StickerScanAssist
-            title="Scan spare sticker"
-            onApply={(fields) => {
-              setForm((prev) => ({
-                ...prev,
-                part_number: fields.serial_number || fields.model || prev.part_number,
-              }));
-              toast.success('Sticker fields applied. Check the part number before saving.');
-            }}
-          />
-        </div>
-      ) : null}
 
       {!loadingLot ? (
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
